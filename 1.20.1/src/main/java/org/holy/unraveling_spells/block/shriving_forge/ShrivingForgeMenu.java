@@ -79,9 +79,7 @@ public class ShrivingForgeMenu extends AbstractContainerMenu {
     public float getProgress() {
         int progress = this.data.get(0);
         int maxProgress = this.data.get(1);
-        return maxProgress > 0
-                ? Math.min(1.0F, progress / (float) maxProgress)
-                : 0.0F;
+        return maxProgress > 0 ? Math.min(1.0F, progress / (float) maxProgress) : 0.0F;
     }
 
     // CREDIT GOES TO: diesieben07 | https://github.com/diesieben07/SevenCommons

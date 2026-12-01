@@ -15,16 +15,11 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
 import org.holy.unraveling_spells.capability.PlayerSpellProvider;
-import org.holy.unraveling_spells.capability.school.PlayerSchool;
-import org.holy.unraveling_spells.capability.spell.PlayerSpell;
-import org.holy.unraveling_spells.commands.UTSCommand;
-import org.holy.unraveling_spells.config.SpellLearnedManager;
 import org.holy.unraveling_spells.network.ModMessages;
 import org.holy.unraveling_spells.network.packet.SchoolS2CPacket;
 import org.holy.unraveling_spells.network.packet.SpellS2CPacket;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -36,21 +31,18 @@ public class OblivionScrollItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);
-        if (level.isClientSide()) {
-            return InteractionResultHolder.pass(stack);
-        }
+        if (level.isClientSide()) return InteractionResultHolder.pass(stack);
 
         if (player.isShiftKeyDown()) {
             boolean succesfulClear = false;
 
             if (player instanceof ServerPlayer serverPlayer) {
-                Set<ResourceLocation> learnedSpells = learnedSpellsIds(serverPlayer);
                 Set<ResourceLocation> learnedSchools = learnedSchoolsIds(serverPlayer);
 
+                PlayerSpellProvider.get(serverPlayer).clear();
                 learnedSchools.clear();
-                learnedSpells.clear();
 
-                sync(serverPlayer, learnedSpells, learnedSchools);
+                sync(serverPlayer, learnedSchools);
                 succesfulClear = true;
             }
 
@@ -65,22 +57,17 @@ public class OblivionScrollItem extends Item {
         return InteractionResultHolder.pass(stack);
     }
 
-    private static Set<ResourceLocation> learnedSpellsIds(ServerPlayer player) {
-        return PlayerSpellProvider.get(player).getSpells();
-    }
-
     private static Set<ResourceLocation> learnedSchoolsIds(ServerPlayer player) {
         return PlayerSchoolProvider.get(player).getSchools();
     }
 
-    private static void sync(ServerPlayer player, Set<ResourceLocation> learnedSpells, Set<ResourceLocation> learnedSchools) {
-        ModMessages.sendToPlayer(new SpellS2CPacket(new ArrayList<>(learnedSpells)), player);
+    private static void sync(ServerPlayer player, Set<ResourceLocation> learnedSchools) {
+        ModMessages.sendToPlayer(new SpellS2CPacket(PlayerSpellProvider.get(player).getLearnedLevels()), player);
         ModMessages.sendToPlayer(new SchoolS2CPacket(new ArrayList<>(learnedSchools)), player);
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("item.unraveling_spells.oblivion_scroll.description")
-                .withStyle(ChatFormatting.GRAY));
+        tooltipComponents.add(Component.translatable("item.unraveling_spells.oblivion_scroll.description").withStyle(ChatFormatting.GRAY));
     }
 }

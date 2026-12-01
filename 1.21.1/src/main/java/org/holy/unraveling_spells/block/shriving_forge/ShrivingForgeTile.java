@@ -118,8 +118,7 @@ public class ShrivingForgeTile extends BlockEntity implements MenuProvider {
         this.itemHandler.extractItem(0, 1, false);
         this.itemHandler.extractItem(1, 1, false);
 
-        this.itemHandler.setStackInSlot(2, new ItemStack(result.getItem(),
-                this.itemHandler.getStackInSlot(2).getCount() + result.getCount()));
+        this.itemHandler.setStackInSlot(2, new ItemStack(result.getItem(), this.itemHandler.getStackInSlot(2).getCount() + result.getCount()));
     }
 
     private boolean hasProgressFinished() {

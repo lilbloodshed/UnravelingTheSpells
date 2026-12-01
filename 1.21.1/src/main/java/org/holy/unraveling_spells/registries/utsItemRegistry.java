@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.holy.unraveling_spells.Unraveling_spells;
 import org.holy.unraveling_spells.item.OblivionScrollItem;
+import org.holy.unraveling_spells.item.RevealingBookItem;
 import org.holy.unraveling_spells.item.SpellScrollItem;
 
 import java.util.function.Supplier;
@@ -22,6 +23,10 @@ public class utsItemRegistry {
     public static final Supplier<Item> OBLIVION_SCROLL =  ITEMS.registerItem("oblivion_scroll",
             OblivionScrollItem::new,
             new Item.Properties().stacksTo(16).rarity(Rarity.EPIC));
+
+    public static final Supplier<Item> REVEALING_BOOK = ITEMS.registerItem("revealing_book",
+            RevealingBookItem::new,
+            new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
 
     public static final DeferredItem<BlockItem> MAGIC_LECTERN_ITEM = ITEMS.registerSimpleBlockItem(
             "magic_lectern",

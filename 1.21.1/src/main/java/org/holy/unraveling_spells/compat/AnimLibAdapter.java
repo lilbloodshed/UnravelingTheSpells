@@ -1,0 +1,83 @@
+package org.holy.unraveling_spells.compat;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.holy.animlib.api.AnimLib;
+import org.holy.animlib.api.effects.AnimEffect;
+import org.holy.animlib.api.effects.AnimEffects;
+import org.holy.animlib.runtime.animation.animation.Easing;
+
+import java.util.Arrays;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+final class AnimLibAdapter {
+
+    private AnimLibAdapter() { }
+
+    static void update(Screen screen) {
+        AnimLib.update(screen);
+    }
+
+    static void clear(Screen screen) {
+        AnimLib.clear(screen);
+    }
+
+    static void drawText(GuiGraphics graphics, Font font, Component text, int x, int y, int color, boolean shadow, AnimationCompat.AnimEffect[] effects) {
+        AnimLib.drawText(graphics, font, text, x, y, color, shadow, convertEffects(effects));
+    }
+
+    static void drawText(GuiGraphics graphics, Font font, String text, int x, int y, int color, boolean shadow, AnimationCompat.AnimEffect[] effects) {
+        AnimLib.drawText(graphics, font, text, x, y, color, shadow, convertEffects(effects));
+    }
+
+    static void blit(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height, AnimationCompat.AnimEffect[] effects) {
+        AnimLib.blit(graphics, texture, x, y, width, height, convertEffects(effects));
+    }
+
+    static void blit(GuiGraphics graphics, ResourceLocation texture, int x, int y, int uOffset, int vOffset, int width, int height,
+                     int textureWidth, int textureHeight, AnimationCompat.AnimEffect[] effects) {
+        AnimLib.blit(graphics, texture, x, y, uOffset, vOffset, width, height,
+                textureWidth, textureHeight, convertEffects(effects));
+    }
+
+    static void animate(Screen screen, float from, float to, float duration, AnimationCompat.Easing easing, Consumer<Float> setter) {
+        AnimLib.animate(screen)
+                .from(from)
+                .to(to)
+                .duration(duration)
+                .easing(easingFunction(easing))
+                .bind(setter)
+                .start();
+    }
+
+    private static Function<Float, Float> easingFunction(AnimationCompat.Easing easing) {
+        return switch (easing) {
+            case LINEAR -> Easing::linear;
+            case EASE_IN -> Easing::easeIn;
+            case EASE_OUT -> Easing::easeOut;
+            case EASE_IN_OUT -> Easing::easeInOut;
+        };
+    }
+
+    private static AnimEffect[] convertEffects(AnimationCompat.AnimEffect[] effects) {
+        if (effects == null || effects.length == 0) {
+            return new AnimEffect[0];
+        }
+
+        return Arrays.stream(effects)
+                .filter(effect -> effect != null)
+                .map(AnimLibAdapter::convertEffect)
+                .toArray(AnimEffect[]::new);
+    }
+
+    private static AnimEffect convertEffect(AnimationCompat.AnimEffect effect) {
+        return switch (effect.type()) {
+            case SHAKE -> AnimEffects.shake(effect.amount(), effect.speed());
+            case TURBULENCE -> AnimEffects.turbulence(effect.amount(), effect.speed());
+        };
+    }
+}

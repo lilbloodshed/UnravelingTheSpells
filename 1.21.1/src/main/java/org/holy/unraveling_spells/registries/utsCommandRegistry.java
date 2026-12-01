@@ -8,8 +8,7 @@ import org.holy.unraveling_spells.commands.UTSCommand;
 
 @EventBusSubscriber(modid = Unraveling_spells.MODID)
 public final class utsCommandRegistry {
-    private utsCommandRegistry() {
-    }
+    private utsCommandRegistry() { }
 
     @SubscribeEvent
     public static void onCommandsRegister(RegisterCommandsEvent event) {

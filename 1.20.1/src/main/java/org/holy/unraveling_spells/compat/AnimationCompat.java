@@ -13,10 +13,6 @@ import java.util.function.Consumer;
 
 /**
  * Optional integration boundary for AnimLib.
- *
- * <Classes outside this file must not reference AnimLib types. Keeping the direct
- * API calls in the lazily loaded bridge allows the rest of the client to work when
- * AnimLib is not installed
  */
 public final class AnimationCompat {
     private static final String MOD_ID = "animlib";
@@ -50,8 +46,7 @@ public final class AnimationCompat {
         }
     }
 
-    public static void drawText(GuiGraphics guiGraphics, Font font, Component text, int x, int y,
-                                int color, boolean shadow, TextEffect... effects) {
+    public static void drawText(GuiGraphics guiGraphics, Font font, Component text, int x, int y, int color, boolean shadow, AnimEffect... effects) {
         if (isEnabled()) {
             try {
                 AnimLibAdapter.drawText(guiGraphics, font, text, x, y, color, shadow, effects);
@@ -64,8 +59,7 @@ public final class AnimationCompat {
         guiGraphics.drawString(font, text, x, y, color, shadow);
     }
 
-    public static void drawText(GuiGraphics guiGraphics, Font font, String text, int x, int y,
-                                int color, boolean shadow, TextEffect... effects) {
+    public static void drawText(GuiGraphics guiGraphics, Font font, String text, int x, int y, int color, boolean shadow, AnimEffect... effects) {
         if (isEnabled()) {
             try {
                 AnimLibAdapter.drawText(guiGraphics, font, text, x, y, color, shadow, effects);
@@ -78,8 +72,7 @@ public final class AnimationCompat {
         guiGraphics.drawString(font, text, x, y, color, shadow);
     }
 
-    public static void blit(GuiGraphics guiGraphics, ResourceLocation texture, int x, int y,
-                            int width, int height, TextEffect... effects) {
+    public static void blit(GuiGraphics guiGraphics, ResourceLocation texture, int x, int y, int width, int height, AnimEffect... effects) {
         if (isEnabled()) {
             try {
                 AnimLibAdapter.blit(guiGraphics, texture, x, y, width, height, effects);
@@ -92,13 +85,10 @@ public final class AnimationCompat {
         guiGraphics.blit(texture, x, y, 0, 0, width, height, width, height);
     }
 
-    public static void blit(GuiGraphics guiGraphics, ResourceLocation texture, int x, int y,
-                            int uOffset, int vOffset, int width, int height,
-                            int textureWidth, int textureHeight, TextEffect... effects) {
+    public static void blit(GuiGraphics guiGraphics, ResourceLocation texture, int x, int y, int uOffset, int vOffset, int width, int height, int textureWidth, int textureHeight, AnimEffect... effects) {
         if (isEnabled()) {
             try {
-                AnimLibAdapter.blit(guiGraphics, texture, x, y, uOffset, vOffset, width, height,
-                        textureWidth, textureHeight, effects);
+                AnimLibAdapter.blit(guiGraphics, texture, x, y, uOffset, vOffset, width, height, textureWidth, textureHeight, effects);
                 return;
             } catch (LinkageError | RuntimeException exception) {
                 disableApi(exception);
@@ -108,8 +98,7 @@ public final class AnimationCompat {
         guiGraphics.blit(texture, x, y, uOffset, vOffset, width, height, textureWidth, textureHeight);
     }
 
-    public static void animate(Screen screen, float from, float to, float duration,
-                               Easing easing, Consumer<Float> setter) {
+    public static void animate(Screen screen, float from, float to, float duration, Easing easing, Consumer<Float> setter) {
         if (isEnabled()) {
             try {
                 AnimLibAdapter.animate(screen, from, to, duration, easing, setter);
@@ -126,19 +115,17 @@ public final class AnimationCompat {
         apiUsable = false;
         if (!missingApiLogged) {
             missingApiLogged = true;
-            Unraveling_spells.LOGGER.warn(
-                    "AnimLib is installed and GUI animations are enabled, but its API could not be used. " +
+            Unraveling_spells.LOGGER.warn("AnimLib is installed and GUI animations are enabled, but its API could not be used. " +
                             "Animations will fall back to their final state.", throwable);
         }
     }
 
-    public record TextEffect(Type type, float amount, float speed) {
-        public static TextEffect shake(float amount, float speed) {
-            return new TextEffect(Type.SHAKE, amount, speed);
+    public record AnimEffect(Type type, float amount, float speed) {
+        public static AnimEffect shake(float amount, float speed) {
+            return new AnimEffect(Type.SHAKE, amount, speed);
         }
-
-        public static TextEffect turbulence(float amount, float speed) {
-            return new TextEffect(Type.TURBULENCE, amount, speed);
+        public static AnimEffect turbulence(float amount, float speed) {
+            return new AnimEffect(Type.TURBULENCE, amount, speed);
         }
 
         public enum Type {

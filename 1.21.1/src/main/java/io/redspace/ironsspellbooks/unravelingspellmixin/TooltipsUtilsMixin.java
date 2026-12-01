@@ -20,32 +20,21 @@ import java.util.List;
 @Mixin(TooltipsUtils.class)
 public abstract class TooltipsUtilsMixin {
     @Inject(method = "createSpellDescriptionTooltip", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void unraveling_spells$createSpellDescriptionTooltip(AbstractSpell spell, Font font,
-                                                                         CallbackInfoReturnable<List<FormattedCharSequence>> cir) {
+    private static void unraveling_spells$createSpellDescriptionTooltip(AbstractSpell spell, Font font, CallbackInfoReturnable<List<FormattedCharSequence>> cir) {
         Player player = Minecraft.getInstance().player;
-        if (!SpellLearningHelper.usesCustomLearning(spell)
-                || !SpellLearningHelper.shouldObfuscate(spell, player)) {
+        if (!SpellLearningHelper.usesCustomLearning(spell) || !SpellLearningHelper.shouldObfuscate(spell, player)) {
             return;
         }
 
         List<FormattedCharSequence> tooltip = new ArrayList<>();
-        tooltip.add(FormattedCharSequence.forward(
-                Component.translatable(spell.getComponentId()).getString(),
-                SpellLearningHelper.OBFUSCATED_STYLE.withUnderlined(true)
-        ));
-        tooltip.addAll(font.split(
-                Component.translatable(String.format("%s.guide", spell.getComponentId()))
-                        .withStyle(SpellLearningHelper.OBFUSCATED_STYLE),
-                180
-        ));
+        tooltip.add(FormattedCharSequence.forward(Component.translatable(spell.getComponentId()).getString(), SpellLearningHelper.OBFUSCATED_STYLE.withUnderlined(true)));
+        tooltip.addAll(font.split(Component.translatable(String.format("%s.guide", spell.getComponentId())).withStyle(SpellLearningHelper.OBFUSCATED_STYLE), 180));
         cir.setReturnValue(tooltip);
     }
 
     @Inject(method = "getStyleFor", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void unraveling_spells$getStyleFor(Player player, AbstractSpell spell,
-                                                       CallbackInfoReturnable<Style> cir) {
-        if (SpellLearningHelper.usesCustomLearning(spell)
-                && SpellLearningHelper.shouldObfuscate(spell, player)) {
+    private static void unraveling_spells$getStyleFor(Player player, AbstractSpell spell, CallbackInfoReturnable<Style> cir) {
+        if (SpellLearningHelper.usesCustomLearning(spell) && SpellLearningHelper.shouldObfuscate(spell, player)) {
             cir.setReturnValue(SpellLearningHelper.OBFUSCATED_STYLE);
         }
     }

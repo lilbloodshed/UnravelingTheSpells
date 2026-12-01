@@ -22,6 +22,8 @@ import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.village.WandererTradesEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -32,6 +34,7 @@ import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
 import org.holy.unraveling_spells.capability.spell.PlayerSpell;
 import org.holy.unraveling_spells.capability.PlayerSpellProvider;
 import org.holy.unraveling_spells.config.Configuration;
+import org.holy.unraveling_spells.item.RevealingBookItem;
 import org.holy.unraveling_spells.network.ModMessages;
 import org.holy.unraveling_spells.network.packet.CommonConfigS2CPacket;
 import org.holy.unraveling_spells.network.packet.SchoolS2CPacket;
@@ -39,6 +42,7 @@ import org.holy.unraveling_spells.network.packet.SpellS2CPacket;
 import org.holy.unraveling_spells.registries.utsItemRegistry;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 
 @Mod.EventBusSubscriber(modid = Unraveling_spells.MODID)
 public class ModEvents {
@@ -99,9 +103,7 @@ public class ModEvents {
     }
 
     private static void syncPlayerKnowledge(Player player) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return;
-        }
+        if (!(player instanceof ServerPlayer serverPlayer)) return;
 
         ModMessages.sendToPlayer(
                 CommonConfigS2CPacket.fromServerConfig(),
@@ -116,21 +118,15 @@ public class ModEvents {
 
         serverPlayer.getCapability(PlayerSpellProvider.PLAYER_SPELL).ifPresent(spellData ->
                 ModMessages.sendToPlayer(
-                        new SpellS2CPacket(new ArrayList<>(spellData.getSpells())),
+                        new SpellS2CPacket(new LinkedHashMap<>(spellData.getLearnedLevels())),
                         serverPlayer
                 ));
     }
 
     @SubscribeEvent
     public static void onEldritchManuscriptUse(PlayerInteractEvent.RightClickItem event) {
-        boolean eldritchLearningReplaced =
-                Configuration.isEldritchSchoolLearningEnabled()
-                        || Configuration.isSchoolLearningDisabled(
-                        SchoolRegistry.ELDRITCH.get().getId());
-        if (event.getLevel().isClientSide()
-                || !eldritchLearningReplaced
-                || !event.getItemStack().is(
-                ItemRegistry.ELDRITCH_PAGE.get())) {
+        boolean eldritchLearningReplaced = Configuration.isEldritchSchoolLearningEnabled() || Configuration.isSchoolLearningDisabled(SchoolRegistry.ELDRITCH.get().getId());
+        if (event.getLevel().isClientSide() || !eldritchLearningReplaced || !event.getItemStack().is(ItemRegistry.ELDRITCH_PAGE.get())) {
             return;
         }
 
@@ -140,12 +136,9 @@ public class ModEvents {
 
     @SubscribeEvent
     public static void onEldritchManuscriptTooltip(ItemTooltipEvent event) {
-        if (Configuration.isEldritchSchoolLearningEnabled()
-                && event.getItemStack().is(
-                ItemRegistry.ELDRITCH_PAGE.get())) {
+        if (Configuration.isEldritchSchoolLearningEnabled() && event.getItemStack().is(ItemRegistry.ELDRITCH_PAGE.get())) {
             event.getToolTip().add(Component.translatable(
-                            "item.unraveling_spells.eldritch_manuscript.magic_lectern")
-                    .withStyle(ChatFormatting.GRAY));
+                            "item.unraveling_spells.eldritch_manuscript.magic_lectern").withStyle(ChatFormatting.GRAY));
         }
     }
 }

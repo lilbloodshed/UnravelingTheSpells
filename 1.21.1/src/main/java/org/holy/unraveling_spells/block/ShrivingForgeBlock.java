@@ -2,6 +2,7 @@ package org.holy.unraveling_spells.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -55,17 +56,13 @@ public class ShrivingForgeBlock  extends BaseEntityBlock {
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
-                                               Player player, BlockHitResult hitResult) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         openMenu(level, pos, player);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack heldStack, BlockState state, Level level,
-                                              BlockPos pos, Player player,
-                                              net.minecraft.world.InteractionHand hand,
-                                              BlockHitResult hitResult) {
+    protected ItemInteractionResult useItemOn(ItemStack heldStack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         openMenu(level, pos, player);
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }

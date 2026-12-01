@@ -29,16 +29,22 @@ import org.holy.unraveling_spells.config.Configuration;
 import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MagicLecternTile extends BlockEntity implements MenuProvider {
-    public static final int MAX_STORED_SCROLLS = 64;
-    public static final int MAX_STORED_ELDRITCH_MANUSCRIPTS = 64;
     private static final int STORAGE_SLOTS_PER_ITEM = 4;
     private static final int SCROLL_STORAGE_START = 0;
-    private static final int ELDRITCH_STORAGE_START =
-            SCROLL_STORAGE_START + STORAGE_SLOTS_PER_ITEM;
+    private static final int ELDRITCH_STORAGE_START = SCROLL_STORAGE_START + STORAGE_SLOTS_PER_ITEM;
     private static final int TOTAL_STORAGE_SLOTS = STORAGE_SLOTS_PER_ITEM * 2;
-    private static final int ITEMS_PER_SLOT = MAX_STORED_SCROLLS / STORAGE_SLOTS_PER_ITEM;
+
+    public static int getMaxStoredScrolls() {
+        return Configuration.MAGIC_LECTERN_MAX_STORED_SCROLLS.get();
+    }
+
+    public static int getMaxStoredEldritchManuscripts() {
+        return Configuration.MAGIC_LECTERN_MAX_STORED_ELDRITCH_MANUSCRIPTS.get();
+    }
 
     MagicLecternMenu menu;
 
@@ -51,7 +57,9 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
 
         @Override
         public int getSlotLimit(int slot) {
-            return ITEMS_PER_SLOT;
+            return slot >= ELDRITCH_STORAGE_START
+                    ? getMaxStoredEldritchManuscripts() / STORAGE_SLOTS_PER_ITEM
+                    : getMaxStoredScrolls() / STORAGE_SLOTS_PER_ITEM;
         }
 
         @Override
@@ -91,14 +99,14 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
         return getStoredItemCount(
                 utsItemRegistry.SPELL_SCROLL.get(),
                 SCROLL_STORAGE_START,
-                MAX_STORED_SCROLLS);
+                getMaxStoredScrolls());
     }
 
     public int getStoredEldritchManuscriptCount() {
         return getStoredItemCount(
                 ItemRegistry.ELDRITCH_PAGE.get(),
                 ELDRITCH_STORAGE_START,
-                MAX_STORED_ELDRITCH_MANUSCRIPTS);
+                getMaxStoredEldritchManuscripts());
     }
 
     public int insertSpellScrolls(ItemStack source) {
@@ -107,7 +115,7 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
                 utsItemRegistry.SPELL_SCROLL.get(),
                 SCROLL_STORAGE_START,
                 getStoredScrollCount(),
-                MAX_STORED_SCROLLS);
+                getMaxStoredScrolls());
     }
 
     public int insertEldritchManuscripts(ItemStack source) {
@@ -119,7 +127,7 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
                 ItemRegistry.ELDRITCH_PAGE.get(),
                 ELDRITCH_STORAGE_START,
                 getStoredEldritchManuscriptCount(),
-                MAX_STORED_ELDRITCH_MANUSCRIPTS);
+                getMaxStoredEldritchManuscripts());
     }
 
     public ItemStack extractSpellScrolls(int amount) {
@@ -222,6 +230,22 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
         if (level != null) {
             level.setBlock(getBlockPos(), getBlockState(), 3);
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    public List<ItemStack> takeStoredItems() {
+        List<ItemStack> storedItems = new ArrayList<>(itemHandler.getSlots());
+        for (int slot = 0; slot < itemHandler.getSlots(); slot++) {
+            storedItems.add(itemHandler.getStackInSlot(slot).copy());
+            itemHandler.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+        return storedItems;
+    }
+
+    public void restoreStoredItems(List<ItemStack> storedItems) {
+        int slotsToRestore = Math.min(itemHandler.getSlots(), storedItems.size());
+        for (int slot = 0; slot < slotsToRestore; slot++) {
+            itemHandler.setStackInSlot(slot, storedItems.get(slot).copy());
         }
     }
 

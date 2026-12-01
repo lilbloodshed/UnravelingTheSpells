@@ -97,6 +97,10 @@ dependencies {
     compileOnly "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
     runtimeOnly "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
 
+    // ANIMLIB ***************************************************************************************************
+    compileOnly "curse.maven:animlib-1623590:8762538"
+    runtimeOnly "curse.maven:animlib-1623590:8762538"
+
     // CAELUS *****************************************************************************************************
     compileOnly "com.illusivesoulworks.caelus:caelus-neoforge:${caelus_version}:api"
     runtimeOnly "com.illusivesoulworks.caelus:caelus-neoforge:${caelus_version}"
@@ -122,6 +126,7 @@ tasks.withType(ProcessResources).configureEach {
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
+            mod_display_url        : mod_display_url,
             mod_license            : mod_license,
             mod_version            : mod_version,
             mod_authors            : mod_authors,

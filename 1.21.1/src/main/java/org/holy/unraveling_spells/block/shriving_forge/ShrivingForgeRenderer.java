@@ -20,8 +20,7 @@ public class ShrivingForgeRenderer implements BlockEntityRenderer<ShrivingForgeT
     }
 
     @Override
-    public void render(ShrivingForgeTile forge, float partialTick, PoseStack poseStack,
-                       MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+    public void render(ShrivingForgeTile forge, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         Level level = forge.getLevel();
         if (level == null) return;
 
@@ -40,14 +39,11 @@ public class ShrivingForgeRenderer implements BlockEntityRenderer<ShrivingForgeT
         poseStack.translate(0.5F, 1.0F, 0.5F);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
         poseStack.scale(0.5F, 0.5F, 0.5F);
-        itemRenderer.renderStatic(forge.getRenderResult(), ItemDisplayContext.FIXED, light,
-                OverlayTexture.NO_OVERLAY, poseStack, bufferSource, level, 1);
+        itemRenderer.renderStatic(forge.getRenderResult(), ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, poseStack, bufferSource, level, 1);
         poseStack.popPose();
     }
 
-    private static void renderFloatingItem(ItemRenderer renderer, ItemStack stack, PoseStack poseStack,
-                                           MultiBufferSource bufferSource, Level level, int light,
-                                           float horizontalOffset, float height, float rotation, float tilt) {
+    private static void renderFloatingItem(ItemRenderer renderer, ItemStack stack, PoseStack poseStack, MultiBufferSource bufferSource, Level level, int light, float horizontalOffset, float height, float rotation, float tilt) {
         poseStack.pushPose();
         poseStack.translate(0.5F, height, 0.5F);
         poseStack.mulPose(Axis.YP.rotationDegrees(rotation));
@@ -55,13 +51,11 @@ public class ShrivingForgeRenderer implements BlockEntityRenderer<ShrivingForgeT
         poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
         poseStack.mulPose(Axis.XP.rotationDegrees(tilt));
         poseStack.scale(0.5F, 0.5F, 0.5F);
-        renderer.renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY,
-                poseStack, bufferSource, level, 1);
+        renderer.renderStatic(stack, ItemDisplayContext.FIXED, light, OverlayTexture.NO_OVERLAY, poseStack, bufferSource, level, 1);
         poseStack.popPose();
     }
 
     private static int getLightLevel(Level level, BlockPos pos) {
-        return LightTexture.pack(level.getBrightness(LightLayer.BLOCK, pos),
-                level.getBrightness(LightLayer.SKY, pos));
+        return LightTexture.pack(level.getBrightness(LightLayer.BLOCK, pos), level.getBrightness(LightLayer.SKY, pos));
     }
 }

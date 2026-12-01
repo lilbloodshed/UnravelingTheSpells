@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 
 public class ArrowButton extends Button {
     private String direction;

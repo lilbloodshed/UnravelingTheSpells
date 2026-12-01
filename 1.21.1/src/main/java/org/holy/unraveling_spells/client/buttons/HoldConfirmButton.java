@@ -5,8 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import org.holy.unraveling_spells.Unraveling_spells;
+import org.holy.unraveling_spells.compat.AnimationCompat;
 
 public abstract class HoldConfirmButton extends ClassicButton {
     private static final long HOLD_DURATION_MS = 3000L;
@@ -53,6 +55,15 @@ public abstract class HoldConfirmButton extends ClassicButton {
     protected float getFillProgress() {
         return holdProgress;
     }
+
+    @Override
+    protected AnimationCompat.AnimEffect getTitleEffect() {
+        return holding ? AnimationCompat.AnimEffect.shake(0.4f + holdProgress * 0.8f,
+                1.0f + holdProgress * 2.0f) : null;
+    }
+
+    @Override
+    public void playDownSound(SoundManager soundManager) { }
 
     private void updateHolding() {
         if (!holding) return;

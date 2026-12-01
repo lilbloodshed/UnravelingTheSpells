@@ -12,11 +12,14 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
-import org.holy.unraveling_spells.client.ShrivingForgeScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.ShrivingForgeScreen;
+import org.holy.unraveling_spells.client.BookContentsClientTooltip;
+import org.holy.unraveling_spells.item.BookContentsTooltip;
 import org.holy.unraveling_spells.config.ClientConfiguration;
 import org.holy.unraveling_spells.config.Configuration;
 import org.holy.unraveling_spells.network.ModMessages;
@@ -49,6 +52,7 @@ public class Unraveling_spells {
 
         bus.addListener(this::commonSetup);
         bus.addListener(this::clientSetup);
+        bus.addListener(this::registerClientTooltipComponents);
 
         MinecraftForge.EVENT_BUS.register(this);
 
@@ -67,5 +71,9 @@ public class Unraveling_spells {
     void clientSetup(final FMLClientSetupEvent e) {
         MenuScreens.register(utsMenuRegistry.MAGIC_TABLE_MENU.get(), MagicLecternScreen::new);
         MenuScreens.register(utsMenuRegistry.SHRIVING_FORGE_MENU.get(), ShrivingForgeScreen::new);
+    }
+
+    private void registerClientTooltipComponents(RegisterClientTooltipComponentFactoriesEvent event) {
+        event.register(BookContentsTooltip.class, BookContentsClientTooltip::new);
     }
 }

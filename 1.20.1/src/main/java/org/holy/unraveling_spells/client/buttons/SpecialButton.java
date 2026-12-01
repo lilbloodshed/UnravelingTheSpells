@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 
 public class SpecialButton extends Button {
     public SpecialButton(int x, int y, int w, int h) {
@@ -13,38 +13,71 @@ public class SpecialButton extends Button {
                 .size(w, h));
     }
 
+    public boolean isEmpty() {
+        return false;
+    }
+
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
         guiGraphics.setColor(1.0f, 1.0f, 1.0f, this.alpha);
 
-        if (!isSchoolContains()) {
-            if (!isMouseOver(mouseX, mouseY)) {
-                guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
-                        getWidth(), getHeight(),
-                        10, 10,
-                        10, 10,
-                        56, 32,
-                        0, 48);
-            }
-            else {
-                guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
-                        getWidth(), getHeight(),
-                        10, 10,
-                        10, 10,
-                        56, 32,
-                        0, 80);
-            }
-        } else {
+        if (isEmpty()) {
+            guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
+                    getWidth(), getHeight(),
+                    10, 10,
+                    10, 10,
+                    56, 32,
+                    0, 112);
+            guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+            return;
+        }
+
+        if (isSchoolLearned()) {
             guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
                     getWidth(), getHeight(),
                     10, 10,
                     10, 10,
                     56, 32,
                     56, 80);
+            guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+            return;
         }
+
+        if (isSchoolContains()) {
+            guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
+                    getWidth(), getHeight(),
+                    10, 10,
+                    10, 10,
+                    56, 32,
+                    56, 112);
+            guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+            return;
+        }
+
+        if (isMouseOver(mouseX, mouseY)) {
+            guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
+                    getWidth(), getHeight(),
+                    10, 10,
+                    10, 10,
+                    56, 32,
+                    0, 80);
+            guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+            return;
+        }
+
+        guiGraphics.blitNineSliced(MagicLecternScreen.TEXTURE_BUTTONS, getX(), getY(),
+                getWidth(), getHeight(),
+                10, 10,
+                10, 10,
+                56, 32,
+                0, 48);
     }
 
     public boolean isSchoolContains() {
+        return false;
+    }
+
+    public boolean isSchoolLearned() {
         return false;
     }
 

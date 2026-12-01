@@ -5,20 +5,30 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
+import org.holy.unraveling_spells.compat.AnimationCompat;
 
 public class ClassicButton extends Button {
     private Component title;
 
     public ClassicButton(int x, int y, int w, int h, Component title) {
-        super(new Builder(Component.literal(""), button -> {})
+        this(x, y, w, h, title, button -> {});
+    }
+
+    public ClassicButton(int x, int y, int w, int h, Component title, Button.OnPress onPress) {
+        super(new Builder(Component.literal(""), onPress)
                 .pos(x, y)
                 .size(w, h));
         this.title = title;
     }
 
+    public boolean isHidden() {
+        return false;
+    }
+
     @Override
     protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+        if (isHidden()) return;
         guiGraphics.setColor(1.0f, 1.0f, 1.0f, this.alpha);
         if (isActive()) {
             if (!isMouseOver(mouseX, mouseY)) {
@@ -60,12 +70,12 @@ public class ClassicButton extends Button {
         int titleY = getY() + (getHeight() / 2) - 3;
         if (isActive()) {
             int color = ((int) (this.alpha * 255.0f) << 24) | MagicLecternScreen.FONT_COLOR;
-            guiGraphics.drawString(Minecraft.getInstance().font, buttonTitle,
-                    titleX, titleY, color, true);
+            AnimationCompat.drawText(guiGraphics, Minecraft.getInstance().font, buttonTitle,
+                    titleX, titleY, color, true, getTitleEffect());
         } else {
             int color = ((int) (this.alpha * 255.0f) << 24) | MagicLecternScreen.FONTDISABLED_COLOR;
-            guiGraphics.drawString(Minecraft.getInstance().font, buttonTitle,
-                    titleX, titleY, color, true);
+            AnimationCompat.drawText(guiGraphics, Minecraft.getInstance().font, buttonTitle,
+                    titleX, titleY, color, true, getTitleEffect());
         }
         guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
     }
@@ -74,30 +84,32 @@ public class ClassicButton extends Button {
         return 0.0f;
     }
 
+    protected AnimationCompat.AnimEffect getTitleEffect() { return null; }
+
     public String getTitle() {
         return title.getString();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return isActive() && super.mouseClicked(mouseX, mouseY, button);
+        return !isHidden() && isActive() && super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return isActive() && super.keyPressed(keyCode, scanCode, modifiers);
+        return !isHidden() && isActive() && super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public void playDownSound(SoundManager soundManager) {
-        if (isActive()) {
+        if (!isHidden() && isActive()) {
             super.playDownSound(soundManager);
         }
     }
 
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
-        return isActive() && mouseX >= getX() && mouseX < getX() + getWidth()
+        return !isHidden() && isActive() && mouseX >= getX() && mouseX < getX() + getWidth()
                 && mouseY >= getY() && mouseY < getY() + getHeight();
     }
 }

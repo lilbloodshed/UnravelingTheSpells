@@ -28,6 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 import org.holy.unraveling_spells.block.magic_lectern.MagicLecternTile;
 import org.holy.unraveling_spells.config.Configuration;
+import org.holy.unraveling_spells.registries.utsBlockRegistry;
 import org.holy.unraveling_spells.registries.utsItemRegistry;
 
 import javax.annotation.Nullable;
@@ -143,7 +144,11 @@ public class MagicLecternBlock extends BaseEntityBlock {
                 heldStack.shrink(inserted);
                 showEldritchStorage(player, lectern);
             } else {
-                NetworkHooks.openScreen((ServerPlayer) player, lectern, pos);
+                NetworkHooks.openScreen((ServerPlayer) player, lectern,
+                        buffer -> {
+                            buffer.writeBoolean(false);
+                            buffer.writeBlockPos(pos);
+                        });
             }
         }
 
@@ -181,7 +186,7 @@ public class MagicLecternBlock extends BaseEntityBlock {
         player.displayClientMessage(Component.translatable(
                 "ui.unraveling_spells.magic_lectern.scroll_storage",
                 lectern.getStoredScrollCount(),
-                MagicLecternTile.MAX_STORED_SCROLLS), true);
+                MagicLecternTile.getMaxStoredScrolls()), true);
     }
 
     private static void withdrawEldritchManuscripts(MagicLecternTile lectern, Player player, InteractionHand hand) {
@@ -216,7 +221,7 @@ public class MagicLecternBlock extends BaseEntityBlock {
         player.displayClientMessage(Component.translatable(
                 "ui.unraveling_spells.magic_lectern.eldritch_storage",
                 lectern.getStoredEldritchManuscriptCount(),
-                MagicLecternTile.MAX_STORED_ELDRITCH_MANUSCRIPTS), true);
+                MagicLecternTile.getMaxStoredEldritchManuscripts()), true);
     }
 
     @Override

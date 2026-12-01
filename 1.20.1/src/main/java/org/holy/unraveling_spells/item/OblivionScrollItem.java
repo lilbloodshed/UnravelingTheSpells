@@ -23,6 +23,7 @@ import org.holy.unraveling_spells.network.packet.SpellS2CPacket;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public class OblivionScrollItem extends Item {
@@ -49,17 +50,18 @@ public class OblivionScrollItem extends Item {
 
                 if (schoolData == null || spellData == null) {
                     player.sendSystemMessage(Component.literal("Error data"));
+                    return InteractionResultHolder.fail(stack);
                 }
 
                 schoolData.getSchools().clear();
-                spellData.getSpells().clear();
+                spellData.clear();
 
                 ModMessages.sendToPlayer(
-                        new SchoolS2CPacket(new ArrayList<>(schoolData.getSchools())),
+                        new SpellS2CPacket(new LinkedHashMap<>(spellData.getLearnedLevels())),
                         serverPlayer
                 );
                 ModMessages.sendToPlayer(
-                        new SpellS2CPacket(new ArrayList<>(spellData.getSpells())),
+                        new SchoolS2CPacket(new ArrayList<>(schoolData.getSchools())),
                         serverPlayer
                 );
 

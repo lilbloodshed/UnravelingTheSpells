@@ -1,4 +1,4 @@
-package org.holy.unraveling_spells.client;
+package org.holy.unraveling_spells.client.screens;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -9,12 +9,9 @@ import net.minecraft.world.entity.player.Inventory;
 import org.holy.unraveling_spells.block.shriving_forge.ShrivingForgeMenu;
 
 public class ShrivingForgeScreen extends AbstractContainerScreen<ShrivingForgeMenu> {
-    private static final ResourceLocation TEXTURE_BG = ResourceLocation.fromNamespaceAndPath(
-            "unraveling_spells", "textures/gui/shriving_forge_gui.png");
-    private static final ResourceLocation TEXTURE_PROGRESS = ResourceLocation.fromNamespaceAndPath(
-            "unraveling_spells", "textures/gui/shriving_forge_progress_circle.png");
-    private static final ResourceLocation TEXTURE_INV = ResourceLocation.fromNamespaceAndPath(
-            "minecraft", "textures/gui/container/smithing.png");
+    private static final ResourceLocation TEXTURE_BG = ResourceLocation.fromNamespaceAndPath("unraveling_spells", "textures/gui/shriving_forge_gui.png");
+    private static final ResourceLocation TEXTURE_PROGRESS = ResourceLocation.fromNamespaceAndPath("unraveling_spells", "textures/gui/shriving_forge_progress_circle.png");
+    private static final ResourceLocation TEXTURE_INV = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/smithing.png");
     private float displayedProgress;
 
     public ShrivingForgeScreen(ShrivingForgeMenu menu, Inventory inventory, Component title) {

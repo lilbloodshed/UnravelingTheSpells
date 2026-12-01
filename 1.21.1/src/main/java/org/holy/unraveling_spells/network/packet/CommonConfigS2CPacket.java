@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.holy.unraveling_spells.Unraveling_spells;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 import org.holy.unraveling_spells.config.Configuration;
 import org.holy.unraveling_spells.config.SpellLearnedManager;
 
@@ -33,16 +33,21 @@ public record CommonConfigS2CPacket(
         boolean schoolXpAllowBulkLearning,
         boolean schoolXpRespectMaxSchools,
         Map<ResourceLocation, Integer> schoolXpCosts,
-        Map<ResourceLocation, String> uniqueSpellInfo) implements CustomPacketPayload {
-    public static final Type<CommonConfigS2CPacket> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "common_config_s2c"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, CommonConfigS2CPacket> STREAM_CODEC =
-            CustomPacketPayload.codec(CommonConfigS2CPacket::write, CommonConfigS2CPacket::read);
+        Map<ResourceLocation, String> uniqueSpellInfo,
+        int maxPoints,
+        Map<ResourceLocation, Integer> schoolPoints,
+        int magicLecternMaxScrolls,
+        int magicLecternMaxManuscripts,
+        int revealingBookMaxItems,
+        boolean studyingByLevels) implements CustomPacketPayload {
+    public static final Type<CommonConfigS2CPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "common_config_s2c"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, CommonConfigS2CPacket> STREAM_CODEC = CustomPacketPayload.codec(CommonConfigS2CPacket::write, CommonConfigS2CPacket::read);
 
     public CommonConfigS2CPacket {
         schoolsWithoutLearning = Set.copyOf(schoolsWithoutLearning);
         spellScrollCosts = Map.copyOf(spellScrollCosts);
         defaultLearnedSpells = Set.copyOf(defaultLearnedSpells);
+        schoolPoints = Map.copyOf(schoolPoints);
     }
 
     public static CommonConfigS2CPacket fromServerConfig() {
@@ -61,7 +66,13 @@ public record CommonConfigS2CPacket(
                 Configuration.XP_ALLOW_BULK_LEARNING.get(),
                 Configuration.XP_RESPECT_MAX_SCHOOLS.get(),
                 Configuration.getLocalSchoolXpCosts(),
-                Configuration.getLocalUniqueSpellInfo()
+                Configuration.getLocalUniqueSpellInfo(),
+                Configuration.MAX_POINTS.get(),
+                Configuration.getLocalSchoolPoints(),
+                Configuration.MAGIC_LECTERN_MAX_STORED_SCROLLS.get(),
+                Configuration.MAGIC_LECTERN_MAX_STORED_ELDRITCH_MANUSCRIPTS.get(),
+                Configuration.REVEALING_BOOK_MAX_STORED_ITEMS.get(),
+                Configuration.IS_STUDYING_BY_LVLS.get()
         );
     }
 
@@ -81,7 +92,13 @@ public record CommonConfigS2CPacket(
                     packet.schoolXpAllowBulkLearning(),
                     packet.schoolXpRespectMaxSchools(),
                     packet.schoolXpCosts(),
-                    packet.uniqueSpellInfo());
+                    packet.uniqueSpellInfo(),
+                    packet.maxPoints(),
+                    packet.schoolPoints(),
+                    packet.magicLecternMaxScrolls(),
+                    packet.magicLecternMaxManuscripts(),
+                    packet.revealingBookMaxItems(),
+                    packet.studyingByLevels());
             SpellLearnedManager.setDefaultLearnedSpells(packet.defaultLearnedSpells());
 
             Screen currentScreen = Minecraft.getInstance().screen;
@@ -115,6 +132,13 @@ public record CommonConfigS2CPacket(
         boolean schoolXpRespectMaxSchools = buffer.readBoolean();
         Map<ResourceLocation, Integer> schoolXpCosts = readCosts(buffer);
         Map<ResourceLocation, String> uniqueSpellInfo = readTextTemplates(buffer);
+        int maxPoints = buffer.readVarInt();
+        Map<ResourceLocation, Integer> schoolPoints = readCosts(buffer);
+        int magicLecternMaxScrolls = buffer.readVarInt();
+        int magicLecternMaxManuscripts = buffer.readVarInt();
+        int revealingBookMaxItems = buffer.readVarInt();
+        boolean studyingByLevels = buffer.readBoolean();
+
         return new CommonConfigS2CPacket(
                 maxSchools,
                 eldritchSchoolLearning,
@@ -130,7 +154,13 @@ public record CommonConfigS2CPacket(
                 schoolXpAllowBulkLearning,
                 schoolXpRespectMaxSchools,
                 schoolXpCosts,
-                uniqueSpellInfo);
+                uniqueSpellInfo,
+                maxPoints,
+                schoolPoints,
+                magicLecternMaxScrolls,
+                magicLecternMaxManuscripts,
+                revealingBookMaxItems,
+                studyingByLevels);
     }
 
     private void write(RegistryFriendlyByteBuf buffer) {
@@ -155,10 +185,16 @@ public record CommonConfigS2CPacket(
         buffer.writeBoolean(schoolXpRespectMaxSchools);
         writeCosts(buffer, schoolXpCosts);
         writeTextTemplates(buffer, uniqueSpellInfo);
+        buffer.writeVarInt(maxPoints);
+        writeCosts(buffer, schoolPoints);
+        buffer.writeVarInt(magicLecternMaxScrolls);
+        buffer.writeVarInt(magicLecternMaxManuscripts);
+        buffer.writeVarInt(revealingBookMaxItems);
+        buffer.writeBoolean(studyingByLevels);
     }
 
     private static Map<ResourceLocation, Integer> readCosts(FriendlyByteBuf buffer) {
-        int count = buffer.readVarInt();
+        int count = readBoundedSize(buffer);
         Map<ResourceLocation, Integer> costs = new LinkedHashMap<>();
         for (int i = 0; i < count; i++) costs.put(buffer.readResourceLocation(), buffer.readVarInt());
         return costs;
@@ -173,7 +209,7 @@ public record CommonConfigS2CPacket(
     }
 
     private static Map<ResourceLocation, String> readTextTemplates(FriendlyByteBuf buffer) {
-        int count = buffer.readVarInt();
+        int count = readBoundedSize(buffer);
         Map<ResourceLocation, String> templates = new LinkedHashMap<>();
         for (int i = 0; i < count; i++) {
             templates.put(buffer.readResourceLocation(), buffer.readUtf(32_767));
@@ -195,17 +231,16 @@ public record CommonConfigS2CPacket(
         for (int i = 0; i < count; i++) {
             values.add(buffer.readResourceLocation());
         }
+
         return values;
     }
 
-    private static void writeResourceLocations(
-            RegistryFriendlyByteBuf buffer,
-            Set<ResourceLocation> values) {
+    private static void writeResourceLocations(RegistryFriendlyByteBuf buffer, Set<ResourceLocation> values) {
         buffer.writeVarInt(values.size());
         values.forEach(buffer::writeResourceLocation);
     }
 
-    private static int readBoundedSize(RegistryFriendlyByteBuf buffer) {
+    private static int readBoundedSize(FriendlyByteBuf buffer) {
         int size = buffer.readVarInt();
         if (size < 0 || size > PacketCodecs.MAX_KNOWLEDGE_ENTRIES) {
             throw new IllegalArgumentException("Invalid collection size: " + size);

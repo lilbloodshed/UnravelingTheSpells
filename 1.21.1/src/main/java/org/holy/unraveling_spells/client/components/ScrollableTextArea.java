@@ -108,8 +108,7 @@ public class ScrollableTextArea {
         if (button != 0 || !hasScrollbar()) return false;
 
         int scrollbarX = getScrollbarX();
-        if (mouseX < scrollbarX - 2 || mouseX >= scrollbarX + SCROLLBAR_WIDTH + 2
-                || mouseY < y || mouseY >= y + height) {
+        if (mouseX < scrollbarX - 2 || mouseX >= scrollbarX + SCROLLBAR_WIDTH + 2 || mouseY < y || mouseY >= y + height) {
             return false;
         }
 
@@ -153,8 +152,7 @@ public class ScrollableTextArea {
         int lineStep = getLineStep();
         int lineIndex = contentY / lineStep;
         int yInsideLine = contentY - lineIndex * lineStep;
-        if (lineIndex < 0 || lineIndex >= lines.size()
-                || yInsideLine < 0 || yInsideLine >= font.lineHeight) {
+        if (lineIndex < 0 || lineIndex >= lines.size() || yInsideLine < 0 || yInsideLine >= font.lineHeight) {
             return null;
         }
 
@@ -171,9 +169,7 @@ public class ScrollableTextArea {
     }
 
     private int getTextWidth() {
-        return hasScrollbar()
-                ? Math.max(1, width - SCROLLBAR_WIDTH - SCROLLBAR_GAP)
-                : width;
+        return hasScrollbar() ? Math.max(1, width - SCROLLBAR_WIDTH - SCROLLBAR_GAP) : width;
     }
 
     private int getLineStep() {
@@ -194,8 +190,7 @@ public class ScrollableTextArea {
     }
 
     private int getThumbHeight() {
-        return Math.max(MIN_THUMB_HEIGHT,
-                Math.min(height, Math.round(height * (height / (float) getContentHeight()))));
+        return Math.max(MIN_THUMB_HEIGHT, Math.min(height, Math.round(height * (height / (float) getContentHeight()))));
     }
 
     private int getThumbY() {

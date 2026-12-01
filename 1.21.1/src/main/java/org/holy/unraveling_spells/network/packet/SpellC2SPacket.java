@@ -12,11 +12,10 @@ import org.holy.unraveling_spells.network.ModMessages;
 
 import java.util.List;
 
+
 public record SpellC2SPacket(List<ResourceLocation> spells) implements CustomPacketPayload {
-    public static final Type<SpellC2SPacket> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "spell_c2s"));
-    public static final StreamCodec<ByteBuf, SpellC2SPacket> STREAM_CODEC =
-            PacketCodecs.RESOURCE_LOCATION_LIST.map(SpellC2SPacket::new, SpellC2SPacket::spells);
+    public static final Type<SpellC2SPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "spell_c2s"));
+    public static final StreamCodec<ByteBuf, SpellC2SPacket> STREAM_CODEC = PacketCodecs.RESOURCE_LOCATION_LIST.map(SpellC2SPacket::new, SpellC2SPacket::spells);
 
     public SpellC2SPacket {
         spells = List.copyOf(spells);
@@ -28,9 +27,7 @@ public record SpellC2SPacket(List<ResourceLocation> spells) implements CustomPac
         }
 
         var spellData = PlayerSpellProvider.get(player);
-        spellData.getSpells().clear();
-        spellData.getSpells().addAll(packet.spells());
-        ModMessages.sendToPlayer(new SpellS2CPacket(packet.spells()), player);
+        ModMessages.sendToPlayer(new SpellS2CPacket(spellData.getLearnedLevels()), player);
     }
 
     @Override

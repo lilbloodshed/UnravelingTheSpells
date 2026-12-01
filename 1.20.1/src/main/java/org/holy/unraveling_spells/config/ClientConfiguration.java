@@ -5,7 +5,6 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class ClientConfiguration {
     public static final ForgeConfigSpec CONFIG_SPEC;
     public static final ForgeConfigSpec.BooleanValue SHOW_SPELLS_NAME;
-    public static final ForgeConfigSpec.BooleanValue SHOW_JEI_GUIDE_SPELLS;
     public static final ForgeConfigSpec.BooleanValue ENABLED_ANIMATIONS;
     public static final ForgeConfigSpec.EnumValue<GUItype> GUI_TYPE;
 
@@ -19,10 +18,6 @@ public final class ClientConfiguration {
         GUI_TYPE = builder
                 .comment("The parameter is responsible for changing the appearance of the Magic lectern's GUI.")
                 .defineEnum("gui_type", GUItype.CLASSIC);
-
-        SHOW_JEI_GUIDE_SPELLS = builder
-                .comment("Shows spell guide descriptions in JEI information pages even if the spell is not learned")
-                .define("show_jei_guide_spells", true);
 
         ENABLED_ANIMATIONS = builder
                 .comment("If enabled, AnimLib animations will be displayed in the GUI.\nAnimLib is an optional client-side dependency.")

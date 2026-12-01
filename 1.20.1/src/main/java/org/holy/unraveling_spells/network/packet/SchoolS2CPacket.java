@@ -7,7 +7,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraft.resources.ResourceLocation;
 import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -24,8 +24,7 @@ import static net.minecraft.world.level.block.state.BlockBehaviour.simpleCodec;
 
 public class utsBlockRegistry {
     static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Unraveling_spells.MODID);
-    static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Unraveling_spells.MODID);
+    static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Unraveling_spells.MODID);
 
     public static final DeferredBlock<MagicLecternBlock> MAGIC_LECTERN_BLOCK = BLOCKS.register(
             "magic_lectern",

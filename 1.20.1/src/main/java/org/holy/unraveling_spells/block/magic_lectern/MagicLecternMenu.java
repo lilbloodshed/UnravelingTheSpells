@@ -1,9 +1,11 @@
 package org.holy.unraveling_spells.block.magic_lectern;
 
+import io.redspace.ironsspellbooks.registries.ItemRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -11,143 +13,204 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.SlotItemHandler;
+import org.holy.unraveling_spells.config.Configuration;
+import org.holy.unraveling_spells.block.MagicLecternBlock;
+import org.holy.unraveling_spells.item.RevealingBookItem;
 import org.holy.unraveling_spells.network.ModMessages;
 import org.holy.unraveling_spells.network.packet.LearnSpellPacket;
 import org.holy.unraveling_spells.registries.utsItemRegistry;
 import org.holy.unraveling_spells.registries.utsMenuRegistry;
 
+import java.util.List;
+
 import static org.holy.unraveling_spells.registries.utsBlockRegistry.MAGIC_LECTERN_BLOCK;
 
-/**
- * Many parts of the code are taken from Iron's Spellbooks mod by Iron431
- * (https://github.com/iron431/irons-spells-n-spellbooks)
- */
 public class MagicLecternMenu extends AbstractContainerMenu {
+    public static final int BUTTON_TAKE_BOOK = 0;
+
     public final MagicLecternTile blockEntity;
+    private final Player owner;
     final Level level;
     final Slot tableSlot;
+    private final InteractionHand bookHand;
+    private final ItemStack bookStack;
+
     public MagicLecternMenu(int containerId, Inventory inv, FriendlyByteBuf extraData) {
-        this(containerId, inv, inv.player.level().getBlockEntity(extraData.readBlockPos()));
+        this(containerId, inv, readContext(inv, extraData));
     }
 
     public MagicLecternMenu(int containerId, Inventory inv, BlockEntity entity) {
+        this(containerId, inv, new MenuContext((MagicLecternTile) entity, null, ItemStack.EMPTY));
+    }
+
+    public MagicLecternMenu(int containerId, Inventory inv, InteractionHand hand, ItemStack book) {
+        this(containerId, inv, new MenuContext(null, hand, book));
+    }
+
+    private MagicLecternMenu(int containerId, Inventory inv, MenuContext context) {
         super(utsMenuRegistry.MAGIC_TABLE_MENU.get(), containerId);
 
-        checkContainerSize(inv, 4);
-
-        blockEntity = (MagicLecternTile) entity;
         this.level = inv.player.level();
+        this.owner = inv.player;
+        this.blockEntity = context.blockEntity;
+        this.bookHand = context.bookHand;
+        this.bookStack = context.bookStack;
 
-        IItemHandler itemHandler = this.blockEntity.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().get();
+        if (isBookMenu()) {
+            this.tableSlot = null;
+        } else {
+            IItemHandler handler = blockEntity.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve().orElseThrow();
+            this.tableSlot = new SlotItemHandler(handler, 0, 15, 142) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return handler.isItemValid(0, stack);
+                }
 
-        tableSlot = new SlotItemHandler(itemHandler, 0, 15, 142) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return stack.is(utsItemRegistry.SPELL_SCROLL.get());
-            }
+                @Override
+                public boolean isActive() {
+                    return false;
+                }
+            };
+            addSlot(tableSlot);
+        }
+    }
 
-            @Override
-            public boolean isActive() {
+    private static MenuContext readContext(Inventory inventory, FriendlyByteBuf data) {
+        if (data.readBoolean()) {
+            InteractionHand hand = data.readEnum(InteractionHand.class);
+            return new MenuContext(null, hand, inventory.player.getItemInHand(hand));
+        }
+        BlockPos position = data.readBlockPos();
+        return new MenuContext((MagicLecternTile) inventory.player.level().getBlockEntity(position), null, ItemStack.EMPTY);
+    }
+
+    public boolean isBookMenu() {
+        return bookHand != null;
+    }
+
+    public InteractionHand getBookHand() {
+        return bookHand;
+    }
+
+    public boolean isBookHand(InteractionHand hand) {
+        return isBookMenu() && bookHand == hand && owner.getItemInHand(hand).is(utsItemRegistry.REVEALING_BOOK.get());
+    }
+
+    public int getStoredScrollCount() {
+        if (isBookMenu()) {
+            ItemStack stack = RevealingBookItem.getStoredStack(bookStack);
+            return stack.is(utsItemRegistry.SPELL_SCROLL.get()) ? stack.getCount() : 0;
+        }
+        return blockEntity.getStoredScrollCount();
+    }
+
+    public int getStoredEldritchManuscriptCount() {
+        if (isBookMenu()) {
+            ItemStack stack = RevealingBookItem.getStoredStack(bookStack);
+            return stack.is(ItemRegistry.ELDRITCH_PAGE.get()) ? stack.getCount() : 0;
+        }
+        return blockEntity.getStoredEldritchManuscriptCount();
+    }
+
+    public ItemStack getFirstStoredScroll() {
+        if (isBookMenu()) {
+            ItemStack stack = RevealingBookItem.getStoredStack(bookStack);
+            return stack.is(utsItemRegistry.SPELL_SCROLL.get()) ? stack : ItemStack.EMPTY;
+        }
+        return blockEntity.getFirstStoredScroll();
+    }
+
+    public boolean consumeResources(boolean eldritch, int amount) {
+        int required = Math.max(1, amount);
+        if (isBookMenu()) {
+            if (eldritch && !Configuration.isEldritchSchoolLearningEnabled()) {
                 return false;
             }
-        };
-
-        this.addSlot(tableSlot);
+            ItemStack stack = RevealingBookItem.getStoredStack(bookStack);
+            boolean validItem = eldritch ? stack.is(ItemRegistry.ELDRITCH_PAGE.get()) : stack.is(utsItemRegistry.SPELL_SCROLL.get());
+            if (!validItem || stack.getCount() < required) return false;
+            return RevealingBookItem.consumeStoredItems(bookStack, required, owner) == required;
+        }
+        return eldritch ? blockEntity.consumeEldritchManuscripts(required) : blockEntity.consumeSpellScrolls(required);
     }
 
     public void tableSlotChange(ResourceLocation spellId, boolean eldritch, int amount) {
-        boolean consumed = eldritch
-                ? blockEntity.consumeEldritchManuscripts(amount)
-                : blockEntity.consumeSpellScrolls(amount);
-        if (consumed) {
-            level.playSound(null, blockEntity.getBlockPos(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, .8f, 1.1f);
+        if (isBookMenu()) {
+            ModMessages.sendToServer(new LearnSpellPacket(bookHand, spellId));
+        } else {
             ModMessages.sendToServer(new LearnSpellPacket(blockEntity.getBlockPos(), spellId));
         }
     }
 
-    public ItemStack getTableSlotItem() {
-        return blockEntity.getFirstStoredScroll();
-    }
-
-    // CREDIT GOES TO: diesieben07 | https://github.com/diesieben07/SevenCommons
-    // must assign a slot number to each of the slots used by the GUI.
-    // For this container, we can see both the tile inventory's slots as well as the player inventory slots and the hotbar.
-    // Each time we add a Slot to the container, it automatically increases the slotIndex, which means
-    //  0 - 8 = hotbar slots (which will map to the InventoryPlayer slot numbers 0 - 8)
-    //  9 - 35 = player inventory slots (which map to the InventoryPlayer slot numbers 9 - 35)
-    //  36 - 44 = TileInventory slots, which map to our TileEntity slot numbers 0 - 8)
-    private static final int HOTBAR_SLOT_COUNT = 9;
-    private static final int PLAYER_INVENTORY_ROW_COUNT = 9;
-    private static final int PLAYER_INVENTORY_COLUMN_COUNT = 3;
-    private static final int PLAYER_INVENTORY_SLOT_COUNT = PLAYER_INVENTORY_COLUMN_COUNT * PLAYER_INVENTORY_ROW_COUNT;
-    private static final int VANILLA_SLOT_COUNT = HOTBAR_SLOT_COUNT + PLAYER_INVENTORY_SLOT_COUNT;
-    private static final int VANILLA_FIRST_SLOT_INDEX = 0;
-    private static final int TE_INVENTORY_FIRST_SLOT_INDEX = VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT;
-
-    // THIS YOU HAVE TO DEFINE!
-    private static final int TE_INVENTORY_SLOT_COUNT = 1;  // must be the number of slots you have!
-
     @Override
-    public ItemStack quickMoveStack(Player playerIn, int index) {
+    public ItemStack quickMoveStack(Player player, int index) {
+        if (isBookMenu() || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot sourceSlot = slots.get(index);
-        if (sourceSlot == null || !sourceSlot.hasItem()) return ItemStack.EMPTY;  //EMPTY_ITEM
-        ItemStack sourceStack = sourceSlot.getItem();
-        ItemStack copyOfSourceStack = sourceStack.copy();
+        if (!sourceSlot.hasItem()) return ItemStack.EMPTY;
+        ItemStack source = sourceSlot.getItem();
+        ItemStack original = source.copy();
 
-        // Check if the slot clicked is one of the vanilla container slots
-        if (index < VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT) {
-            // This is a vanilla container slot so merge the stack into the tile inventory
-            if (!moveItemStackTo(sourceStack, TE_INVENTORY_FIRST_SLOT_INDEX, TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT, false)) {
-                return ItemStack.EMPTY;  // EMPTY_ITEM
-            }
-        } else if (index < TE_INVENTORY_FIRST_SLOT_INDEX + TE_INVENTORY_SLOT_COUNT) {
-            // This is a TE slot so merge the stack into the players inventory
-            if (!moveItemStackTo(sourceStack, VANILLA_FIRST_SLOT_INDEX, VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT, false)) {
-                return ItemStack.EMPTY;
-            }
+        if (index == 0) {
+            if (!moveItemStackTo(source, 1, slots.size(), true)) return ItemStack.EMPTY;
         } else {
-            return ItemStack.EMPTY;
+            if (!moveItemStackTo(source, 0, 1, false)) return ItemStack.EMPTY;
         }
-        // If stack size == 0 (the entire stack was moved) set slot contents to null
-        if (sourceStack.getCount() == 0) {
-            sourceSlot.set(ItemStack.EMPTY);
-        } else {
-            sourceSlot.setChanged();
-        }
-        sourceSlot.onTake(playerIn, sourceStack);
-        return copyOfSourceStack;
+
+        if (source.isEmpty()) sourceSlot.set(ItemStack.EMPTY);
+        else sourceSlot.setChanged();
+        sourceSlot.onTake(player, source);
+
+        return original;
     }
 
     @Override
-    public boolean stillValid(Player pPlayer) {
-        return stillValid(ContainerLevelAccess.create(level, blockEntity.getBlockPos()),
-                pPlayer, MAGIC_LECTERN_BLOCK.get());
+    public boolean stillValid(Player player) {
+        if (isBookMenu()) {
+            return player.getItemInHand(bookHand).is(utsItemRegistry.REVEALING_BOOK.get());
+        }
+        return stillValid(ContainerLevelAccess.create(level, blockEntity.getBlockPos()), player, MAGIC_LECTERN_BLOCK.get());
     }
-    private void addPlayerInventory(Inventory playerInventory) {
-        final int ROWS = 9;
-        final int COLUMNS = 3;
-        final int X_OFFSET = -108;
-        final int Y_OFFSET = 7-4;
-        final int SLOT_SIZE = 18;
 
-        for (int row = 0; row < ROWS; ++row) {
-            for (int column = 0; column < COLUMNS; ++column) {
-                int slotIndex = column + row * COLUMNS + 9;
-                int x = X_OFFSET + column * SLOT_SIZE;
-                int y = Y_OFFSET + row * SLOT_SIZE;
+    @Override
+    public boolean clickMenuButton(Player player, int buttonId) {
+        if (buttonId != BUTTON_TAKE_BOOK || isBookMenu() || level.isClientSide
+                || player != owner || player.containerMenu != this || blockEntity == null
+                || !stillValid(player)) {
+            return false;
+        }
 
-                this.addSlot(new Slot(playerInventory, slotIndex, x, y));
+        BlockPos pos = blockEntity.getBlockPos();
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(MAGIC_LECTERN_BLOCK.get()) || level.getBlockEntity(pos) != blockEntity) {
+            return false;
+        }
+
+        Direction facing = state.getValue(MagicLecternBlock.FACING);
+
+        List<ItemStack> storedItems = blockEntity.takeStoredItems();
+        if (!level.setBlock(pos, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, facing), Block.UPDATE_ALL)) {
+            blockEntity.restoreStoredItems(storedItems);
+            return false;
+        }
+
+        player.addItem(new ItemStack(utsItemRegistry.REVEALING_BOOK.get()));
+        for (ItemStack stored : storedItems) {
+            if (!stored.isEmpty()) {
+                player.addItem(stored);
             }
         }
+
+        player.closeContainer();
+        return true;
     }
 
-    private void addPlayerHotbar(Inventory playerInventory) {
-        for (int i = 0; i < 9; ++i) {
-            this.addSlot(new Slot(playerInventory, i, 8 + i * 18, 173));
-        }
-    }
+    private record MenuContext(MagicLecternTile blockEntity, InteractionHand bookHand, ItemStack bookStack) { }
 }

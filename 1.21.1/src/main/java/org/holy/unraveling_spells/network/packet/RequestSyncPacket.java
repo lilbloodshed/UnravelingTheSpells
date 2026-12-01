@@ -10,10 +10,8 @@ import org.holy.unraveling_spells.Unraveling_spells;
 import org.holy.unraveling_spells.events.ModEvents;
 
 public record RequestSyncPacket() implements CustomPacketPayload {
-    public static final Type<RequestSyncPacket> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "request_sync"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, RequestSyncPacket> STREAM_CODEC =
-            StreamCodec.unit(new RequestSyncPacket());
+    public static final Type<RequestSyncPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "request_sync"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, RequestSyncPacket> STREAM_CODEC = StreamCodec.unit(new RequestSyncPacket());
 
     public static void handle(RequestSyncPacket packet, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {

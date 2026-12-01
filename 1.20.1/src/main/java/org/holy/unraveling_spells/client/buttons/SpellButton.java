@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 
 public class SpellButton extends Button {
     private AbstractSpell spell;
@@ -56,7 +56,7 @@ public class SpellButton extends Button {
         } else {
             guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                     getX()+2, getY()+2,
-                    42, 172,
+                    42, 200,
                     16,16);
         }
 
@@ -74,7 +74,7 @@ public class SpellButton extends Button {
         if (getSpell() == null) {
             guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                     getX(), getY(),
-                    0, 170,
+                    0, 198,
                     20,20);
             return;
         }
@@ -85,18 +85,18 @@ public class SpellButton extends Button {
                     if (!isMouseOver(mouseX, mouseY)) {
                         guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                                 getX(), getY(),
-                                0, 128,
+                                0, 156,
                                 20,20);
                     } else {
                         guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                                 getX(), getY() - 1,
-                                0, 148,
+                                0, 176,
                                 20,22);
                     }
                 } else {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                             getX(), getY(),
-                            0, 170,
+                            0, 198,
                             20,20);
                 }
             } else {
@@ -104,25 +104,25 @@ public class SpellButton extends Button {
                     if (!isMouseOver(mouseX, mouseY)) {
                         guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                                 getX(), getY(),
-                                20, 128,
+                                20, 156,
                                 20,20);
                     } else {
                         guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                                 getX(), getY() - 1,
-                                20, 148,
+                                20, 176,
                                 20,22);
                     }
                 } else {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                             getX(), getY(),
-                            20, 170,
+                            20, 198,
                             20,20);
                 }
             }
         } else {
             guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                     getX(), getY(),
-                    40, 148,
+                    40, 176,
                     20,20);
         }
     }

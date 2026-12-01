@@ -185,10 +185,10 @@ dependencies {
         jarJar.ranged(it, "[0.5.0]")
     }
 
-    compileOnly(fg.deobf("curse.maven:animlib-1623590:8500254")) {
+    compileOnly(fg.deobf("curse.maven:animlib-1623590:8762526")) {
         transitive = false
     }
-    runtimeOnly(fg.deobf("curse.maven:animlib-1623590:8500254")) {
+    runtimeOnly(fg.deobf("curse.maven:animlib-1623590:8762526")) {
         transitive = false
     }
 
@@ -218,11 +218,20 @@ dependencies {
 tasks.named('processResources', ProcessResources).configure {
     dependsOn tasks.named('compileJava')
 
-    var replaceProperties = [minecraft_version   : minecraft_version, minecraft_version_range: minecraft_version_range,
-                             forge_version       : forge_version, forge_version_range: forge_version_range,
-                             loader_version_range: loader_version_range,
-                             mod_id              : mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-                             mod_authors         : mod_authors, mod_description: mod_description,]
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+            mod_display_url        : mod_display_url
+    ]
 
     inputs.properties replaceProperties
 
@@ -262,5 +271,4 @@ tasks.withType(Jar).configureEach {
 mixin {
     add sourceSets.main, 'unraveling_spells.refmap.json'
     config 'unraveling_spells.irons_spellbooks.mixins.json'
-    config 'unraveling_spells.jei.mixins.json'
 }

@@ -66,8 +66,8 @@ public class MagicLecternBlock extends BaseEntityBlock {
         return (BlockState)((BlockState)this.defaultBlockState().setValue(FACING, placeContext.getHorizontalDirection().getOpposite()));
     }
 
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> p_54543_) {
-        p_54543_.add(FACING);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
     }
 
     @Override
@@ -106,17 +106,16 @@ public class MagicLecternBlock extends BaseEntityBlock {
         }
     }
 
-    public BlockState rotate(BlockState p_54540_, Rotation p_54541_) {
-        return (BlockState)p_54540_.setValue(FACING, p_54541_.rotate((Direction)p_54540_.getValue(FACING)));
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return (BlockState)state.setValue(FACING, rotation.rotate((Direction)state.getValue(FACING)));
     }
 
-    public BlockState mirror(BlockState p_54537_, Mirror p_54538_) {
-        return p_54537_.rotate(p_54538_.getRotation((Direction)p_54537_.getValue(FACING)));
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation((Direction)state.getValue(FACING)));
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
-                                               Player player, BlockHitResult hitResult) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         MagicLecternTile lectern = getLectern(level, pos);
         if (lectern == null) {
             return InteractionResult.PASS;
@@ -124,8 +123,7 @@ public class MagicLecternBlock extends BaseEntityBlock {
 
         if (!level.isClientSide) {
             if (player.isShiftKeyDown()) {
-                if (lectern.getStoredScrollCount() == 0
-                        && lectern.getStoredEldritchManuscriptCount() > 0) {
+                if (lectern.getStoredScrollCount() == 0 && lectern.getStoredEldritchManuscriptCount() > 0) {
                     withdrawEldritchManuscripts(lectern, player, InteractionHand.MAIN_HAND);
                     showEldritchStorage(player, lectern);
                 } else {
@@ -133,7 +131,10 @@ public class MagicLecternBlock extends BaseEntityBlock {
                     showScrollStorage(player, lectern);
                 }
             } else if (player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.openMenu(lectern, buffer -> buffer.writeBlockPos(pos));
+                serverPlayer.openMenu(lectern, buffer -> {
+                    buffer.writeBoolean(false);
+                    buffer.writeBlockPos(pos);
+                });
             }
         }
 
@@ -141,27 +142,21 @@ public class MagicLecternBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack heldStack, BlockState state, Level level,
-                                              BlockPos pos, Player player, InteractionHand hand,
-                                              BlockHitResult hitResult) {
+    protected ItemInteractionResult useItemOn(ItemStack heldStack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         MagicLecternTile lectern = getLectern(level, pos);
         if (lectern == null) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
         boolean spellScroll = heldStack.is(utsItemRegistry.SPELL_SCROLL.get());
-        boolean eldritchManuscript = Configuration.isEldritchSchoolLearningEnabled()
-                && heldStack.is(ItemRegistry.ELDRITCH_PAGE.get());
+        boolean eldritchManuscript = Configuration.isEldritchSchoolLearningEnabled() && heldStack.is(ItemRegistry.ELDRITCH_PAGE.get());
         if (!player.isShiftKeyDown() && !spellScroll && !eldritchManuscript) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
         if (!level.isClientSide) {
             if (player.isShiftKeyDown()) {
-                if (eldritchManuscript
-                        || (heldStack.isEmpty()
-                        && lectern.getStoredScrollCount() == 0
-                        && lectern.getStoredEldritchManuscriptCount() > 0)) {
+                if (eldritchManuscript || (heldStack.isEmpty() && lectern.getStoredScrollCount() == 0 && lectern.getStoredEldritchManuscriptCount() > 0)) {
                     withdrawEldritchManuscripts(lectern, player, hand);
                     showEldritchStorage(player, lectern);
                 } else {
@@ -186,8 +181,7 @@ public class MagicLecternBlock extends BaseEntityBlock {
         return level.getBlockEntity(pos) instanceof MagicLecternTile lectern ? lectern : null;
     }
 
-    private static void withdrawSpellScrolls(MagicLecternTile lectern, Player player,
-                                             InteractionHand hand) {
+    private static void withdrawSpellScrolls(MagicLecternTile lectern, Player player, InteractionHand hand) {
         ItemStack heldStack = player.getItemInHand(hand);
         int maxStackSize = new ItemStack(utsItemRegistry.SPELL_SCROLL.get()).getMaxStackSize();
         if (heldStack.isEmpty()) {
@@ -213,8 +207,7 @@ public class MagicLecternBlock extends BaseEntityBlock {
         }
     }
 
-    private static void withdrawEldritchManuscripts(MagicLecternTile lectern, Player player,
-                                                     InteractionHand hand) {
+    private static void withdrawEldritchManuscripts(MagicLecternTile lectern, Player player, InteractionHand hand) {
         ItemStack heldStack = player.getItemInHand(hand);
         Item manuscript = ItemRegistry.ELDRITCH_PAGE.get();
         int maxStackSize = new ItemStack(manuscript).getMaxStackSize();
@@ -244,14 +237,14 @@ public class MagicLecternBlock extends BaseEntityBlock {
     private static void showScrollStorage(Player player, MagicLecternTile lectern) {
         player.displayClientMessage(Component.translatable(
                 "ui.unraveling_spells.magic_lectern.scroll_storage",
-                lectern.getStoredScrollCount(), MagicLecternTile.MAX_STORED_SCROLLS), true);
+                lectern.getStoredScrollCount(), MagicLecternTile.getMaxStoredScrolls()), true);
     }
 
     private static void showEldritchStorage(Player player, MagicLecternTile lectern) {
         player.displayClientMessage(Component.translatable(
                 "ui.unraveling_spells.magic_lectern.eldritch_storage",
                 lectern.getStoredEldritchManuscriptCount(),
-                MagicLecternTile.MAX_STORED_ELDRITCH_MANUSCRIPTS), true);
+                MagicLecternTile.getMaxStoredEldritchManuscripts()), true);
     }
 
     @Override

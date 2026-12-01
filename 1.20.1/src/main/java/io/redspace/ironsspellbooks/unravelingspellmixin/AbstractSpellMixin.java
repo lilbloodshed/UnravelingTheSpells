@@ -7,6 +7,7 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Player;
 import org.holy.unraveling_spells.capability.SpellLearningHelper;
+import org.holy.unraveling_spells.config.Configuration;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -48,7 +49,9 @@ public abstract class AbstractSpellMixin {
         if (!SpellLearningHelper.usesCustomLearning(spell)) {
             return;
         }
-        if (!SpellLearningHelper.isLearned(spell, player)) {
+
+        boolean learned = Configuration.isStudyingByLevels() ? SpellLearningHelper.isLearnedAtLevel(spell, spellLevel, player) : SpellLearningHelper.isLearned(spell, player);
+        if (!learned) {
             cir.setReturnValue(SpellLearningHelper.unlearnedCastFailure());
         }
     }

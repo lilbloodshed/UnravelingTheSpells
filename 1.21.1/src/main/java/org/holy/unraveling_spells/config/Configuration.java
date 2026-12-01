@@ -24,6 +24,12 @@ public final class Configuration {
     public static ModConfigSpec.BooleanValue XP_RESPECT_MAX_SCHOOLS;
     public static ModConfigSpec.ConfigValue<List<? extends String>> SCHOOL_XP_COSTS;
     public static ModConfigSpec.ConfigValue<List<? extends String>> UNIQUE_SPELL_INFO;
+    public static ModConfigSpec.IntValue MAX_POINTS;
+    public static ModConfigSpec.ConfigValue<List<? extends String>> SCHOOL_POINTS;
+    public static ModConfigSpec.IntValue MAGIC_LECTERN_MAX_STORED_SCROLLS;
+    public static ModConfigSpec.IntValue MAGIC_LECTERN_MAX_STORED_ELDRITCH_MANUSCRIPTS;
+    public static ModConfigSpec.IntValue REVEALING_BOOK_MAX_STORED_ITEMS;
+    public static ModConfigSpec.BooleanValue IS_STUDYING_BY_LVLS;
 
     private static volatile Integer syncedMaxSchools;
     private static volatile Boolean syncedEldritchSchoolLearning;
@@ -39,23 +45,31 @@ public final class Configuration {
     private static volatile Boolean syncedXpMaxSchools;
     private static volatile Map<ResourceLocation, Integer> syncedSchoolXpCosts;
     private static volatile Map<ResourceLocation, String> syncedUniqueSpellInfo;
+    private static volatile Integer syncedMaxPoints;
+    private static volatile Map<ResourceLocation, Integer> syncedSchoolPoints;
+    private static volatile Integer syncedMagicLecternMaxScrolls;
+    private static volatile Integer syncedMagicLecternMaxManuscripts;
+    private static volatile Integer syncedRevealingBookMaxItems;
+    private static volatile Boolean syncedStudyingByLevels;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         builder.push("general");
 
-        MAX_SCHOOLS = builder
-                .comment("Maximum number of learnable schools.",
-                        "Set to 0 to disable this limit.")
-                .defineInRange("max_schools", 3, 0, 100);
+        MAGIC_LECTERN_MAX_STORED_SCROLLS = builder
+                .comment("Maximum number of Spell Scrolls stored in a Magic Lectern.")
+                .defineInRange("magic_lectern_max_stored_scrolls", 32, 8, 128);
 
-        ENABLE_ELDRITCH_SCHOOL_LEARNING = builder
-                .comment(
-                        "Allows the Eldritch school and its spells to be learned in the Magic Lectern.",
-                        "When enabled, the Eldritch Manuscript no longer opens its original research GUI."
-                )
-                .define("enable_eldritch_school_learning", false);
+        MAGIC_LECTERN_MAX_STORED_ELDRITCH_MANUSCRIPTS = builder
+                .comment("Maximum number of Eldritch Manuscripts stored in a Magic Lectern.")
+                .defineInRange("magic_lectern_max_stored_eldritch_manuscripts", 32, 8, 128);
+
+        REVEALING_BOOK_MAX_STORED_ITEMS = builder
+                .comment("Maximum number of scrolls or manuscripts stored in a Revealing Book.")
+                .defineInRange("revealing_book_max_stored_items", 16, 8, 64);
+
+        builder.push("schools");
 
         SCHOOLS_WITHOUT_LEARNING = builder
                 .comment(
@@ -64,11 +78,22 @@ public final class Configuration {
                         "Format: \"namespace:path\" (e.g., \"irons_spellbooks:fire\")"
                 )
                 .defineList(
-                        "schools_without_learning",
+                        "blacklist_schools",
                         List.of(),
                         value -> value instanceof String id
                                 && ResourceLocation.tryParse(id) != null
                 );
+
+        ENABLE_ELDRITCH_SCHOOL_LEARNING = builder
+                .comment(
+                        "Allows the Eldritch school and its spells to be learned in the Magic Lectern.",
+                        "When enabled, the Eldritch Manuscript no longer opens its original research GUI."
+                )
+                .define("enable_eldritch_school_learning", false);
+
+        builder.pop();
+
+        builder.push("spells");
 
         LEARNED_SPELLS = builder
                 .comment(
@@ -77,7 +102,7 @@ public final class Configuration {
                         "These spells will be marked as learned and cannot be learned again."
                 )
                 .defineList(
-                        "learned_spells",
+                        "blacklist_spells",
                         List.of(),
                         obj -> obj instanceof String
                 );
@@ -101,13 +126,27 @@ public final class Configuration {
                         Configuration::isValidSpellScrollCost
                 );
 
+        IS_STUDYING_BY_LVLS = builder
+                .comment("If enabled, spells are learned one level at a time.")
+                .define("is_studying_by_lvls", false);
+
+        builder.pop();
         builder.pop();
 
         builder.push("types");
 
         SCHOOLS_PRICE_TYPE = builder
-                .comment("How schools are learned: DEFAULT requires selecting every available school slot; XP spends player experience.")
-                .defineEnum("school_price_type", LearnType.DEFAULT);
+                .comment("How schools are learned: STANDARD requires selecting every available school slot; XP spends player experience.")
+                .defineEnum("school_price_type", LearnType.STANDARD);
+
+        builder.push("standard");
+
+        MAX_SCHOOLS = builder
+                .comment("Maximum number of learnable schools.",
+                        "Set to 0 to disable this limit.")
+                .defineInRange("max_schools", 3, 0, 100);
+
+        builder.pop();
 
         builder.push("xp");
 
@@ -146,6 +185,18 @@ public final class Configuration {
                 .defineList("school_xp_costs", List.of(), Configuration::isValidSchoolXpCost);
 
         builder.pop();
+
+        builder.push("points");
+
+        MAX_POINTS = builder
+                .comment("Number of study points available to spend on schools (1-9).")
+                .defineInRange("max_points", 3, 1, 9);
+
+        SCHOOL_POINTS = builder
+                .comment("Per-school point cost overrides. Format: \"namespace:school_id=amount\"; amount must be 1-3.")
+                .defineList("school_points", List.of(), Configuration::isValidSchoolPointCost);
+
+        builder.pop();
         builder.pop();
 
         builder.push("additional");
@@ -164,8 +215,9 @@ public final class Configuration {
     }
 
     public enum LearnType {
-        DEFAULT,
-        XP
+        STANDARD,
+        XP,
+        POINTS
     }
 
     public static void onLoad() {
@@ -192,6 +244,41 @@ public final class Configuration {
     public static int getMaxSchools() {
         Integer syncedValue = syncedMaxSchools;
         return syncedValue != null ? syncedValue : MAX_SCHOOLS.get();
+    }
+
+    public static int getMaxPoints() {
+        Integer value = syncedMaxPoints;
+        return value != null ? value : MAX_POINTS.get();
+    }
+
+    public static int getSchoolPointsCost(ResourceLocation schoolId) {
+        Map<ResourceLocation, Integer> values = syncedSchoolPoints;
+        if (values == null) values = getLocalSchoolPoints();
+        return values.getOrDefault(schoolId, 1);
+    }
+
+    public static Map<ResourceLocation, Integer> getLocalSchoolPoints() {
+        return CostOverrideParser.parse(SCHOOL_POINTS.get(), ResourceLocation::tryParse);
+    }
+
+    public static int getMagicLecternMaxStoredScrolls() {
+        Integer value = syncedMagicLecternMaxScrolls;
+        return value != null ? value : MAGIC_LECTERN_MAX_STORED_SCROLLS.get();
+    }
+
+    public static int getMagicLecternMaxStoredManuscripts() {
+        Integer value = syncedMagicLecternMaxManuscripts;
+        return value != null ? value : MAGIC_LECTERN_MAX_STORED_ELDRITCH_MANUSCRIPTS.get();
+    }
+
+    public static int getRevealingBookMaxStoredItems() {
+        Integer value = syncedRevealingBookMaxItems;
+        return value != null ? value : REVEALING_BOOK_MAX_STORED_ITEMS.get();
+    }
+
+    public static boolean isStudyingByLevels() {
+        Boolean value = syncedStudyingByLevels;
+        return value != null ? value : IS_STUDYING_BY_LVLS.get();
     }
 
     public static boolean isEldritchSchoolLearningEnabled() {
@@ -223,7 +310,8 @@ public final class Configuration {
         if (getMaxSchools() == 0) {
             return false;
         }
-        return getSchoolPriceType() != LearnType.XP || isSchoolXpMaxSchoolsLimitEnabled();
+        return getSchoolPriceType() == LearnType.STANDARD
+                || getSchoolPriceType() == LearnType.XP && isSchoolXpMaxSchoolsLimitEnabled();
     }
 
     public static boolean isSchoolXpMaxSchoolsLimitEnabled() {
@@ -233,9 +321,7 @@ public final class Configuration {
 
     public static int getSchoolXpCost(ResourceLocation schoolId, int knownSchoolCount) {
         Map<ResourceLocation, Integer> costs = syncedSchoolXpCosts;
-        int configuredBase = costs != null
-                ? costs.getOrDefault(schoolId, getXpBaseCost())
-                : getLocalSchoolXpCosts().getOrDefault(schoolId, getXpBaseCost());
+        int configuredBase = costs != null ? costs.getOrDefault(schoolId, getXpBaseCost()) : getLocalSchoolXpCosts().getOrDefault(schoolId, getXpBaseCost());
         double multiplier = syncedXpMultiplier != null ? syncedXpMultiplier : PRICE_XP_MULTIPLIER.get();
         double growth = syncedXpCostGrowth != null ? syncedXpCostGrowth : XP_COST_GROWTH.get();
         return Math.max(0, (int) Math.round(configuredBase * multiplier * Math.pow(growth, Math.max(0, knownSchoolCount))));
@@ -262,9 +348,7 @@ public final class Configuration {
         }
 
         Set<ResourceLocation> syncedValues = syncedSchoolsWithoutLearning;
-        return syncedValues != null
-                ? syncedValues.contains(schoolId)
-                : getLocalSchoolsWithoutLearning().contains(schoolId);
+        return syncedValues != null ? syncedValues.contains(schoolId) : getLocalSchoolsWithoutLearning().contains(schoolId);
     }
 
     public static int getSpellScrollCost(ResourceLocation spellId) {
@@ -295,10 +379,7 @@ public final class Configuration {
     }
 
     public static Map<ResourceLocation, Integer> getLocalSpellScrollCosts() {
-        return CostOverrideParser.parse(
-                SPELL_SCROLL_COSTS.get(),
-                ResourceLocation::tryParse
-        );
+        return CostOverrideParser.parse(SPELL_SCROLL_COSTS.get(), ResourceLocation::tryParse);
     }
 
     public static Map<ResourceLocation, Integer> getLocalSchoolXpCosts() {
@@ -310,13 +391,11 @@ public final class Configuration {
             return null;
         }
         Map<ResourceLocation, String> syncedValues = syncedUniqueSpellInfo;
-        return syncedValues != null
-                ? syncedValues.get(spellId)
-                : getLocalUniqueSpellInfo().get(spellId);
+        return syncedValues != null ? syncedValues.get(spellId) : getLocalUniqueSpellInfo().get(spellId);
     }
 
     public static Map<ResourceLocation, String> getLocalUniqueSpellInfo() {
-        Map<ResourceLocation, String> templates = new java.util.LinkedHashMap<>();
+        Map<ResourceLocation, String> templates = new LinkedHashMap<>();
         for (String entry : UNIQUE_SPELL_INFO.get()) {
             int separator = entry.indexOf('=');
             if (separator <= 0) {
@@ -355,7 +434,13 @@ public final class Configuration {
             boolean schoolXpAllowBulkLearning,
             boolean schoolXpRespectMaxSchools,
             Map<ResourceLocation, Integer> schoolXpCosts,
-            Map<ResourceLocation, String> uniqueSpellInfo) {
+            Map<ResourceLocation, String> uniqueSpellInfo,
+            int maxPoints,
+            Map<ResourceLocation, Integer> schoolPoints,
+            int magicLecternMaxScrolls,
+            int magicLecternMaxManuscripts,
+            int revealingBookMaxItems,
+            boolean studyingByLevels) {
         syncedMaxSchools = maxSchools;
         syncedEldritchSchoolLearning = eldritchSchoolLearning;
         syncedSchoolsWithoutLearning = Set.copyOf(schoolsWithoutLearning);
@@ -370,6 +455,12 @@ public final class Configuration {
         syncedXpMaxSchools = schoolXpRespectMaxSchools;
         syncedSchoolXpCosts = Map.copyOf(schoolXpCosts);
         syncedUniqueSpellInfo = Map.copyOf(uniqueSpellInfo);
+        syncedMaxPoints = maxPoints;
+        syncedSchoolPoints = Map.copyOf(schoolPoints);
+        syncedMagicLecternMaxScrolls = magicLecternMaxScrolls;
+        syncedMagicLecternMaxManuscripts = magicLecternMaxManuscripts;
+        syncedRevealingBookMaxItems = revealingBookMaxItems;
+        syncedStudyingByLevels = studyingByLevels;
     }
 
     public static void clearServerConfig() {
@@ -387,27 +478,25 @@ public final class Configuration {
         syncedXpMaxSchools = null;
         syncedSchoolXpCosts = null;
         syncedUniqueSpellInfo = null;
+        syncedMaxPoints = null;
+        syncedSchoolPoints = null;
+        syncedMagicLecternMaxScrolls = null;
+        syncedMagicLecternMaxManuscripts = null;
+        syncedRevealingBookMaxItems = null;
+        syncedStudyingByLevels = null;
     }
 
     private static boolean isValidUniqueSpellInfo(Object value) {
-        if (!(value instanceof String entry)) {
-            return false;
-        }
+        if (!(value instanceof String entry)) return false;
         int separator = entry.indexOf('=');
-        return separator > 0
-                && ResourceLocation.tryParse(entry.substring(0, separator).trim()) != null;
+        return separator > 0 && ResourceLocation.tryParse(entry.substring(0, separator).trim()) != null;
     }
 
     private static boolean isValidSpellScrollCost(Object value) {
-        if (!(value instanceof String entry)) {
-            return false;
-        }
+        if (!(value instanceof String entry)) return false;
 
         int separator = entry.lastIndexOf('=');
-        if (separator <= 0 || separator == entry.length() - 1
-                || ResourceLocation.tryParse(entry.substring(0, separator).trim()) == null) {
-            return false;
-        }
+        if (separator <= 0 || separator == entry.length() - 1 || ResourceLocation.tryParse(entry.substring(0, separator).trim()) == null) return false;
 
         try {
             int cost = Integer.parseInt(entry.substring(separator + 1).trim());
@@ -420,11 +509,23 @@ public final class Configuration {
     private static boolean isValidSchoolXpCost(Object value) {
         if (!(value instanceof String entry)) return false;
         int separator = entry.lastIndexOf('=');
-        if (separator <= 0 || separator == entry.length() - 1
-                || ResourceLocation.tryParse(entry.substring(0, separator).trim()) == null) return false;
+        if (separator <= 0 || separator == entry.length() - 1 || ResourceLocation.tryParse(entry.substring(0, separator).trim()) == null) return false;
         try {
             int cost = Integer.parseInt(entry.substring(separator + 1).trim());
             return cost >= 0 && cost <= 1_000_000;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isValidSchoolPointCost(Object value) {
+        if (!(value instanceof String entry)) return false;
+
+        int separator = entry.lastIndexOf('=');
+        if (separator <= 0 || separator == entry.length() - 1 || ResourceLocation.tryParse(entry.substring(0, separator).trim()) == null) return false;
+        try {
+            int cost = Integer.parseInt(entry.substring(separator + 1).trim());
+            return cost >= 1 && cost <= 3;
         } catch (NumberFormatException ignored) {
             return false;
         }

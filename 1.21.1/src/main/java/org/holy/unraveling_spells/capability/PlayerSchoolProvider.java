@@ -14,14 +14,8 @@ import org.holy.unraveling_spells.Unraveling_spells;
 import org.holy.unraveling_spells.capability.school.PlayerSchool;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Registers and exposes the player's learned-school attachment.
- */
 public final class PlayerSchoolProvider {
-    private static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
-            DeferredRegister.create(
-                    NeoForgeRegistries.Keys.ATTACHMENT_TYPES,
-                    Unraveling_spells.MODID);
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Unraveling_spells.MODID);
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<PlayerSchool>> PLAYER_SCHOOL =
             ATTACHMENT_TYPES.register("properties_school", () ->
@@ -46,13 +40,9 @@ public final class PlayerSchoolProvider {
         return player.getData(PLAYER_SCHOOL);
     }
 
-    private static final class SchoolSerializer
-            implements IAttachmentSerializer<CompoundTag, PlayerSchool> {
+    private static final class SchoolSerializer implements IAttachmentSerializer<CompoundTag, PlayerSchool> {
         @Override
-        public PlayerSchool read(
-                IAttachmentHolder holder,
-                CompoundTag tag,
-                HolderLookup.Provider registries) {
+        public PlayerSchool read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider registries) {
             PlayerSchool schools = new PlayerSchool();
             schools.loadNBTData(tag);
             return schools;

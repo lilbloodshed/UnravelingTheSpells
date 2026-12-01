@@ -6,8 +6,11 @@ import net.minecraftforge.network.NetworkEvent;
 import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
 import org.holy.unraveling_spells.capability.PlayerSpellProvider;
 import org.holy.unraveling_spells.network.ModMessages;
+import org.holy.unraveling_spells.config.SchoolGroupManager;
+import org.holy.unraveling_spells.util.ExperienceUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.function.Supplier;
 
 public class RequestSyncPacket {
@@ -28,7 +31,14 @@ public class RequestSyncPacket {
                         CommonConfigS2CPacket.fromServerConfig(),
                         player
                 );
-                ModMessages.sendToPlayer(new SetTotalPlayerXPPacket(player.totalExperience), player);
+                ModMessages.sendToPlayer(
+                        new SchoolGroupsS2CPacket(new SchoolGroupManager().getGroups()),
+                        player
+                );
+                ModMessages.sendToPlayer(
+                        new SetTotalPlayerXPPacket(ExperienceUtils.getCurrentExperiencePoints(player)),
+                        player
+                );
 
                 player.getCapability(PlayerSchoolProvider.PLAYER_SCHOOL).ifPresent(cap -> {
                     ModMessages.sendToPlayer(
@@ -39,7 +49,7 @@ public class RequestSyncPacket {
 
                 player.getCapability(PlayerSpellProvider.PLAYER_SPELL).ifPresent(cap -> {
                     ModMessages.sendToPlayer(
-                            new SpellS2CPacket(new ArrayList<>(cap.getSpells())),
+                            new SpellS2CPacket(new LinkedHashMap<>(cap.getLearnedLevels())),
                             player
                     );
                 });

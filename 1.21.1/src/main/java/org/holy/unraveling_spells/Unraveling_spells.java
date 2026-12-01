@@ -14,6 +14,7 @@ import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
 import org.holy.unraveling_spells.capability.PlayerSpellProvider;
 import org.holy.unraveling_spells.config.ClientConfiguration;
 import org.holy.unraveling_spells.config.Configuration;
+import org.holy.unraveling_spells.config.PlayerEventManager;
 import org.holy.unraveling_spells.network.ModMessages;
 import org.holy.unraveling_spells.registries.utsBlockRegistry;
 import org.holy.unraveling_spells.registries.utsCreativeTabRegistry;
@@ -51,6 +52,7 @@ public class Unraveling_spells {
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfiguration.CONFIG_SPEC);
         modEventBus.addListener(Configuration::onConfigLoading);
         modEventBus.addListener(Configuration::onConfigReloading);
+        PlayerEventManager.load();
     }
 
     

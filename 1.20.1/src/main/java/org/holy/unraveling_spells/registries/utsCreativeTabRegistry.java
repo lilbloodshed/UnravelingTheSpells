@@ -26,6 +26,7 @@ public class utsCreativeTabRegistry {
                 entries.accept(utsItemRegistry.SHRIVING_FORGE_ITEM.get());
                 entries.accept(utsItemRegistry.SPELL_SCROLL.get());
                 entries.accept(utsItemRegistry.OBLIVION_SCROLL.get());
+                entries.accept(utsItemRegistry.REVEALING_BOOK.get());
             })
             .build()
     );

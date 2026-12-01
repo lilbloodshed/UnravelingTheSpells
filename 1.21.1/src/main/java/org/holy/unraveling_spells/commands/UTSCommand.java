@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
 import org.holy.unraveling_spells.capability.PlayerSpellProvider;
 import org.holy.unraveling_spells.config.SpellLearnedManager;
+import org.holy.unraveling_spells.config.SchoolGroupManager;
 import org.holy.unraveling_spells.network.ModMessages;
 import org.holy.unraveling_spells.network.packet.SchoolS2CPacket;
 import org.holy.unraveling_spells.network.packet.SpellS2CPacket;
@@ -33,6 +34,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public final class UTSCommand {
+    private static final SchoolGroupManager SCHOOL_GROUPS = new SchoolGroupManager();
+
     private UTSCommand() {
     }
 
@@ -87,107 +90,106 @@ public final class UTSCommand {
         return ResourceLocationArgument.id();
     }
 
-    private static CompletableFuture<Suggestions> suggestIds(
-            CommandContext<CommandSourceStack> context,
-            SuggestionsBuilder builder,
-            KnowledgeType type,
-            boolean learnedOnly) throws CommandSyntaxException {
+    private static CompletableFuture<Suggestions> suggestIds(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder, KnowledgeType type, boolean learnedOnly) throws CommandSyntaxException {
         ServerPlayer player = EntityArgument.getPlayer(context, "player");
         Set<ResourceLocation> learned = learnedIds(player, type);
-        Stream<ResourceLocation> suggestions = learnedOnly
-                ? learned.stream().filter(id -> canForget(type, id))
-                : allIds(type).filter(id -> !isLearned(type, learned, id));
+        Stream<ResourceLocation> all = allIds(type);
+
+        if (type == KnowledgeType.SCHOOL) {
+            all = Stream.concat(all, SCHOOL_GROUPS.getGroupIds().stream()).distinct();
+        }
+        Stream<ResourceLocation> suggestions = learnedOnly ? all.filter(id -> isLearned(type, learned, id)).filter(id -> canForget(type, id)) : all.filter(id -> !isLearned(type, learned, id));
+
         return SharedSuggestionProvider.suggestResource(suggestions, builder);
     }
 
-    private static int changeOne(CommandContext<CommandSourceStack> context, KnowledgeType type, boolean learn)
-            throws CommandSyntaxException {
+    private static int changeOne(CommandContext<CommandSourceStack> context, KnowledgeType type, boolean learn) throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
         ServerPlayer player = EntityArgument.getPlayer(context, "player");
         ResourceLocation id = ResourceLocationArgument.getId(context, type.argumentName);
 
         if (!exists(type, id)) {
-            source.sendFailure(Component.literal(type.displayName + " does not exist: " + id)
-                    .withStyle(ChatFormatting.RED));
+            source.sendFailure(Component.literal(type.displayName + " does not exist: " + id).withStyle(ChatFormatting.RED));
+            return 0;
+        }
+
+        if (learn && type == KnowledgeType.SCHOOL && SCHOOL_GROUPS.containsGroup(id) && !SCHOOL_GROUPS.isGroupLearnable(id)) {
+            source.sendFailure(Component.literal("School group contains an unavailable school: " + id).withStyle(ChatFormatting.RED));
             return 0;
         }
 
         Set<ResourceLocation> learned = learnedIds(player, type);
         if (learn) {
             if (isLearned(type, learned, id)) {
-                source.sendFailure(Component.literal(type.displayName + " is already learned: " + id)
-                        .withStyle(ChatFormatting.RED));
+                source.sendFailure(Component.literal(type.displayName + " is already learned: " + id).withStyle(ChatFormatting.RED));
                 return 0;
             }
-            learned.add(id);
+            if (type == KnowledgeType.SCHOOL) learned.addAll(SCHOOL_GROUPS.expandChoice(id));
+            else PlayerSpellProvider.get(player).addSpell(id);
         } else {
             if (!canForget(type, id)) {
-                source.sendFailure(Component.literal(type.displayName + " is learned by default: " + id)
-                        .withStyle(ChatFormatting.RED));
+                source.sendFailure(Component.literal(type.displayName + " is learned by default: " + id).withStyle(ChatFormatting.RED));
                 return 0;
             }
-            if (!learned.remove(id)) {
-                source.sendFailure(Component.literal(type.displayName + " is not learned: " + id)
-                        .withStyle(ChatFormatting.RED));
+            Set<ResourceLocation> toRemove = type == KnowledgeType.SCHOOL ? SCHOOL_GROUPS.expandChoice(id) : Set.of(id);
+            if (toRemove.stream().noneMatch(learned::contains)) {
+                source.sendFailure(Component.literal(type.displayName + " is not learned: " + id).withStyle(ChatFormatting.RED));
                 return 0;
             }
+            learned.removeAll(toRemove);
+            if (type == KnowledgeType.SPELL) PlayerSpellProvider.get(player).removeSpell(id);
         }
 
         sync(player, type, learned);
         String action = learn ? "learned" : "forgotten";
-        source.sendSuccess(() -> Component.literal(
-                type.displayName + " " + id + " " + action + " by " + player.getName().getString()), true);
+        source.sendSuccess(() -> Component.literal(type.displayName + " " + id + " " + action + " by " + player.getName().getString()), true);
         player.sendSystemMessage(Component.literal("You " + action + " " + type.displayName.toLowerCase() + ": " + id));
+
         return 1;
     }
 
-    private static int changeAll(CommandContext<CommandSourceStack> context, KnowledgeType type, boolean learn)
-            throws CommandSyntaxException {
-        return changeAll(
-                context.getSource(),
-                EntityArgument.getPlayer(context, "player"),
-                type,
-                learn);
+    private static int changeAll(CommandContext<CommandSourceStack> context, KnowledgeType type, boolean learn) throws CommandSyntaxException {
+        return changeAll(context.getSource(), EntityArgument.getPlayer(context, "player"), type, learn);
     }
 
-    private static int changeAll(
-            CommandSourceStack source,
-            ServerPlayer player,
-            KnowledgeType type,
-            boolean learn) {
+    private static int changeAll(CommandSourceStack source, ServerPlayer player, KnowledgeType type, boolean learn) {
         Set<ResourceLocation> learned = learnedIds(player, type);
         int changed;
 
         if (learn) {
             Set<ResourceLocation> additions = new LinkedHashSet<>();
-            allIds(type)
-                    .filter(id -> !isLearned(type, learned, id))
-                    .forEach(additions::add);
-            learned.addAll(additions);
+            allIds(type).filter(id -> !isLearned(type, learned, id)).forEach(additions::add);
+            if (type == KnowledgeType.SCHOOL) learned.addAll(SCHOOL_GROUPS.expandChoices(additions));
+            else additions.forEach(PlayerSpellProvider.get(player)::addSpell);
             changed = additions.size();
         } else {
-            changed = (int) learned.stream().filter(id -> canForget(type, id)).count();
-            learned.removeIf(id -> canForget(type, id));
+            if (type == KnowledgeType.SCHOOL) {
+                Set<ResourceLocation> removed = new LinkedHashSet<>();
+                allIds(type).forEach(id -> {
+                    if (SCHOOL_GROUPS.isChoiceLearned(id, learned)) removed.addAll(SCHOOL_GROUPS.expandChoice(id));
+                });
+                changed = removed.size();
+                learned.removeAll(removed);
+            } else {
+                changed = (int) learned.stream().filter(id -> canForget(type, id)).count();
+                learned.removeIf(id -> canForget(type, id));
+                allIds(type).filter(id -> canForget(type, id)).forEach(PlayerSpellProvider.get(player)::removeSpell);
+            }
         }
 
         sync(player, type, learned);
         int result = changed;
         String action = learn ? "learned" : "forgotten";
-        source.sendSuccess(() -> Component.literal(
-                result + " " + type.literal + " entries " + action + " by " + player.getName().getString()), true);
+        source.sendSuccess(() -> Component.literal(result + " " + type.literal + " entries " + action + " by " + player.getName().getString()), true);
+
         return changed;
     }
 
     private static Set<ResourceLocation> learnedIds(ServerPlayer player, KnowledgeType type) {
-        return type == KnowledgeType.SPELL
-                ? PlayerSpellProvider.get(player).getSpells()
-                : PlayerSchoolProvider.get(player).getSchools();
+        return type == KnowledgeType.SPELL ? PlayerSpellProvider.get(player).getSpells() : PlayerSchoolProvider.get(player).getSchools();
     }
 
-    private static int showLearned(
-            CommandSourceStack source,
-            ServerPlayer player,
-            KnowledgeType type) {
+    private static int showLearned(CommandSourceStack source, ServerPlayer player, KnowledgeType type) {
         Set<ResourceLocation> displayed = new LinkedHashSet<>(learnedIds(player, type));
         if (type == KnowledgeType.SPELL) {
             displayed.addAll(SpellLearnedManager.getDefaultLearnedSpells());
@@ -195,8 +197,7 @@ public final class UTSCommand {
 
         String playerName = player.getName().getString();
         if (displayed.isEmpty()) {
-            source.sendSuccess(() -> Component.literal(
-                    playerName + " has no learned " + type.literal + " entries."), false);
+            source.sendSuccess(() -> Component.literal(playerName + " has no learned " + type.literal + " entries."), false);
             return 1;
         }
 
@@ -204,8 +205,8 @@ public final class UTSCommand {
                 .sorted()
                 .map(ResourceLocation::toString)
                 .collect(Collectors.joining(", "));
-        source.sendSuccess(() -> Component.literal(
-                playerName + " learned " + type.literal + " entries (" + displayed.size() + "): " + values), false);
+        source.sendSuccess(() -> Component.literal(playerName + " learned " + type.literal + " entries (" + displayed.size() + "): " + values), false);
+
         return displayed.size();
     }
 
@@ -213,21 +214,15 @@ public final class UTSCommand {
         if (type == KnowledgeType.SPELL) {
             return SpellRegistry.getEnabledSpells().stream().map(spell -> spell.getSpellResource());
         }
-        return SchoolRegistry.REGISTRY.stream().map(school -> school.getId());
+        return SCHOOL_GROUPS.getVisibleSchoolIds(SchoolRegistry.REGISTRY.stream().map(school -> school.getId()).toList()).stream();
     }
 
     private static boolean exists(KnowledgeType type, ResourceLocation id) {
-        return type == KnowledgeType.SPELL
-                ? SpellRegistry.getSpell(id) != null
-                : SchoolRegistry.getSchool(id) != null;
+        return type == KnowledgeType.SPELL ? SpellRegistry.getSpell(id) != null : SchoolRegistry.getSchool(id) != null || SCHOOL_GROUPS.containsGroup(id);
     }
 
-    private static boolean isLearned(
-            KnowledgeType type,
-            Set<ResourceLocation> learned,
-            ResourceLocation id) {
-        return learned.contains(id)
-                || type == KnowledgeType.SPELL && SpellLearnedManager.isSpellDefaultLearned(id);
+    private static boolean isLearned(KnowledgeType type, Set<ResourceLocation> learned, ResourceLocation id) {
+        return (type == KnowledgeType.SCHOOL ? SCHOOL_GROUPS.isChoiceLearned(id, learned) : learned.contains(id)) || type == KnowledgeType.SPELL && SpellLearnedManager.isSpellDefaultLearned(id);
     }
 
     private static boolean canForget(KnowledgeType type, ResourceLocation id) {
@@ -236,7 +231,7 @@ public final class UTSCommand {
 
     private static void sync(ServerPlayer player, KnowledgeType type, Set<ResourceLocation> learned) {
         if (type == KnowledgeType.SPELL) {
-            ModMessages.sendToPlayer(new SpellS2CPacket(new ArrayList<>(learned)), player);
+            ModMessages.sendToPlayer(new SpellS2CPacket(PlayerSpellProvider.get(player).getLearnedLevels()), player);
         } else {
             ModMessages.sendToPlayer(new SchoolS2CPacket(new ArrayList<>(learned)), player);
         }

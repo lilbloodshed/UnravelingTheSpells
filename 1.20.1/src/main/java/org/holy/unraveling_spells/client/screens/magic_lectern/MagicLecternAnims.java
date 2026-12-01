@@ -1,4 +1,4 @@
-package org.holy.unraveling_spells.client;
+package org.holy.unraveling_spells.client.screens.magic_lectern;
 
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import net.minecraft.Util;
@@ -172,10 +172,11 @@ public class MagicLecternAnims {
 
     // ANIMATIONS "DETAILS"
 
-    public void openSchoolDetails(SchoolType school) {
+    public void openSchoolDetails(MagicLecternScreen.SchoolEntry school) {
         if (school == null || screen.schoolListAnimating) return;
 
         screen.schoolDetailed = school;
+        screen.schoolDetailsScrollRows = 0;
         screen.schoolDetailsWindowOpen = true;
         screen.schoolDetailsWindowClosing = false;
         screen.questionWindowOpen = false;
@@ -299,8 +300,8 @@ public class MagicLecternAnims {
 
     // animations for switching the spell list
 
-    public void switchSchoolWithSpellListAnimation(SchoolType targetSchool) {
-        if (targetSchool == null || targetSchool == screen.currentSchool ||
+    public void switchSchoolWithSpellListAnimation(MagicLecternScreen.SchoolEntry targetSchool) {
+        if (targetSchool == null || targetSchool.equals(screen.currentSchool) ||
                 screen.spellListTransition != MagicLecternScreen.SpellListTransition.NONE) return;
 
         if (Screen.hasShiftDown() || !AnimationCompat.isEnabled()) {

@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkEvent;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 import org.holy.unraveling_spells.config.Configuration;
 import org.holy.unraveling_spells.config.SpellLearnedManager;
 
@@ -16,13 +16,15 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public class CommonConfigS2CPacket {
-    private final int maxSchools;
+    private final int maxStandardSchools;
+    private final int maxPoints;
     private final boolean eldritchSchoolLearning;
     private final Set<ResourceLocation> schoolsWithoutLearning;
     private final int defaultSpellScrollCost;
     private final Map<ResourceLocation, Integer> spellScrollCosts;
     private final Set<ResourceLocation> defaultLearnedSpells;
     private final Configuration.LearnType schoolPriceType;
+    private final Map<ResourceLocation, Integer> schoolPoints;
     private final int schoolXpBaseCost;
     private final double schoolXpMultiplier;
     private final double schoolXpCostGrowth;
@@ -31,15 +33,22 @@ public class CommonConfigS2CPacket {
     private final boolean schoolXpRespectMaxSchools;
     private final Map<ResourceLocation, Integer> schoolXpCosts;
     private final Map<ResourceLocation, String> uniqueSpellInfo;
+    private final int magicLecternMaxStoredScrolls;
+    private final int magicLecternMaxStoredManuscripts;
+    private final int revealingBookMaxStoredItems;
+    private final boolean isStudyingByLVLS;
+
 
     public CommonConfigS2CPacket(
-            int maxSchools,
+            int maxStandardSchools,
+            int maxPoints,
             boolean eldritchSchoolLearning,
             Set<ResourceLocation> schoolsWithoutLearning,
             int defaultSpellScrollCost,
             Map<ResourceLocation, Integer> spellScrollCosts,
             Set<ResourceLocation> defaultLearnedSpells,
             Configuration.LearnType schoolPriceType,
+            Map<ResourceLocation, Integer> schoolPoints,
             int schoolXpBaseCost,
             double schoolXpMultiplier,
             double schoolXpCostGrowth,
@@ -47,14 +56,20 @@ public class CommonConfigS2CPacket {
             boolean schoolXpAllowBulkLearning,
             boolean schoolXpRespectMaxSchools,
             Map<ResourceLocation, Integer> schoolXpCosts,
-            Map<ResourceLocation, String> uniqueSpellInfo) {
-        this.maxSchools = maxSchools;
+            Map<ResourceLocation, String> uniqueSpellInfo,
+            int magicLecternMaxStoredScrolls,
+            int magicLecternMaxStoredManuscripts,
+            int revealingBookMaxStoredItems,
+            boolean isStudyingByLVLS) {
+        this.maxStandardSchools = maxStandardSchools;
+        this.maxPoints = maxPoints;
         this.eldritchSchoolLearning = eldritchSchoolLearning;
         this.schoolsWithoutLearning = new LinkedHashSet<>(schoolsWithoutLearning);
         this.defaultSpellScrollCost = defaultSpellScrollCost;
         this.spellScrollCosts = new LinkedHashMap<>(spellScrollCosts);
         this.defaultLearnedSpells = new LinkedHashSet<>(defaultLearnedSpells);
         this.schoolPriceType = schoolPriceType;
+        this.schoolPoints = new LinkedHashMap<>(schoolPoints);
         this.schoolXpBaseCost = schoolXpBaseCost;
         this.schoolXpMultiplier = schoolXpMultiplier;
         this.schoolXpCostGrowth = schoolXpCostGrowth;
@@ -63,10 +78,15 @@ public class CommonConfigS2CPacket {
         this.schoolXpRespectMaxSchools = schoolXpRespectMaxSchools;
         this.schoolXpCosts = new LinkedHashMap<>(schoolXpCosts);
         this.uniqueSpellInfo = new LinkedHashMap<>(uniqueSpellInfo);
+        this.magicLecternMaxStoredScrolls = magicLecternMaxStoredScrolls;
+        this.magicLecternMaxStoredManuscripts = magicLecternMaxStoredManuscripts;
+        this.revealingBookMaxStoredItems = revealingBookMaxStoredItems;
+        this.isStudyingByLVLS = isStudyingByLVLS;
     }
 
     public CommonConfigS2CPacket(FriendlyByteBuf buffer) {
-        maxSchools = buffer.readVarInt();
+        maxStandardSchools = buffer.readVarInt();
+        maxPoints = buffer.readVarInt();
         eldritchSchoolLearning = buffer.readBoolean();
         schoolsWithoutLearning = readResourceLocations(buffer);
         defaultSpellScrollCost = buffer.readVarInt();
@@ -82,6 +102,16 @@ public class CommonConfigS2CPacket {
 
         defaultLearnedSpells = readResourceLocations(buffer);
         schoolPriceType = buffer.readEnum(Configuration.LearnType.class);
+
+        int costPointCount = buffer.readVarInt();
+        schoolPoints = new LinkedHashMap<>();
+        for (int i = 0; i < costPointCount; i++) {
+            schoolPoints.put(
+                    buffer.readResourceLocation(),
+                    buffer.readVarInt()
+            );
+        }
+
         schoolXpBaseCost = buffer.readVarInt();
         schoolXpMultiplier = buffer.readDouble();
         schoolXpCostGrowth = buffer.readDouble();
@@ -90,17 +120,23 @@ public class CommonConfigS2CPacket {
         schoolXpRespectMaxSchools = buffer.readBoolean();
         schoolXpCosts = readCosts(buffer);
         uniqueSpellInfo = readTextTemplates(buffer);
+        magicLecternMaxStoredScrolls = buffer.readVarInt();
+        magicLecternMaxStoredManuscripts = buffer.readVarInt();
+        revealingBookMaxStoredItems = buffer.readVarInt();
+        isStudyingByLVLS = buffer.readBoolean();
     }
 
     public static CommonConfigS2CPacket fromServerConfig() {
         return new CommonConfigS2CPacket(
-                Configuration.MAX_SCHOOLS.get(),
+                Configuration.MAX_STANDARD_SCHOOLS.get(),
+                Configuration.MAX_POINTS.get(),
                 Configuration.ENABLE_ELDRITCH_SCHOOL_LEARNING.get(),
                 Configuration.getLocalSchoolsWithoutLearning(),
                 Configuration.DEFAULT_SPELL_SCROLL_COST.get(),
                 Configuration.getLocalSpellScrollCosts(),
                 Configuration.getLocalDefaultLearnedSpells(),
                 Configuration.SCHOOLS_PRICE_TYPE.get(),
+                Configuration.getLocalSchoolCosts(),
                 Configuration.XP_BASE_COST.get(),
                 Configuration.PRICE_XP_MULTIPLIER.get(),
                 Configuration.XP_COST_GROWTH.get(),
@@ -108,12 +144,17 @@ public class CommonConfigS2CPacket {
                 Configuration.XP_ALLOW_BULK_LEARNING.get(),
                 Configuration.XP_RESPECT_MAX_SCHOOLS.get(),
                 Configuration.getLocalSchoolXpCosts(),
-                Configuration.getLocalUniqueSpellInfo()
+                Configuration.getLocalUniqueSpellInfo(),
+                Configuration.MAGIC_LECTERN_MAX_STORED_SCROLLS.get(),
+                Configuration.MAGIC_LECTERN_MAX_STORED_ELDRITCH_MANUSCRIPTS.get(),
+                Configuration.REVEALING_BOOK_MAX_STORED_ITEMS.get(),
+                Configuration.IS_STUDYING_BY_LVLS.get()
         );
     }
 
     public void toBytes(FriendlyByteBuf buffer) {
-        buffer.writeVarInt(maxSchools);
+        buffer.writeVarInt(maxStandardSchools);
+        buffer.writeVarInt(maxPoints);
         buffer.writeBoolean(eldritchSchoolLearning);
         writeResourceLocations(buffer, schoolsWithoutLearning);
         buffer.writeVarInt(defaultSpellScrollCost);
@@ -126,6 +167,13 @@ public class CommonConfigS2CPacket {
 
         writeResourceLocations(buffer, defaultLearnedSpells);
         buffer.writeEnum(schoolPriceType);
+
+        buffer.writeVarInt(schoolPoints.size());
+        for (Map.Entry<ResourceLocation, Integer> entry : schoolPoints.entrySet()) {
+            buffer.writeResourceLocation(entry.getKey());
+            buffer.writeVarInt(entry.getValue());
+        }
+
         buffer.writeVarInt(schoolXpBaseCost);
         buffer.writeDouble(schoolXpMultiplier);
         buffer.writeDouble(schoolXpCostGrowth);
@@ -134,18 +182,24 @@ public class CommonConfigS2CPacket {
         buffer.writeBoolean(schoolXpRespectMaxSchools);
         writeCosts(buffer, schoolXpCosts);
         writeTextTemplates(buffer, uniqueSpellInfo);
+        buffer.writeVarInt(magicLecternMaxStoredScrolls);
+        buffer.writeVarInt(magicLecternMaxStoredManuscripts);
+        buffer.writeVarInt(revealingBookMaxStoredItems);
+        buffer.writeBoolean(isStudyingByLVLS);
     }
 
     public boolean handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
         context.enqueueWork(() -> {
             Configuration.applyServerConfig(
-                    maxSchools,
+                    maxStandardSchools,
+                    maxPoints,
                     eldritchSchoolLearning,
                     schoolsWithoutLearning,
                     defaultSpellScrollCost,
                     spellScrollCosts,
                     schoolPriceType,
+                    schoolPoints,
                     schoolXpBaseCost,
                     schoolXpMultiplier,
                     schoolXpCostGrowth,
@@ -153,7 +207,11 @@ public class CommonConfigS2CPacket {
                     schoolXpAllowBulkLearning,
                     schoolXpRespectMaxSchools,
                     schoolXpCosts,
-                    uniqueSpellInfo
+                    uniqueSpellInfo,
+                    magicLecternMaxStoredScrolls,
+                    magicLecternMaxStoredManuscripts,
+                    revealingBookMaxStoredItems,
+                    isStudyingByLVLS
             );
             SpellLearnedManager.setDefaultLearnedSpells(defaultLearnedSpells);
 
@@ -207,9 +265,7 @@ public class CommonConfigS2CPacket {
         return values;
     }
 
-    private static void writeResourceLocations(
-            FriendlyByteBuf buffer,
-            Set<ResourceLocation> values) {
+    private static void writeResourceLocations(FriendlyByteBuf buffer, Set<ResourceLocation> values) {
         buffer.writeVarInt(values.size());
         for (ResourceLocation value : values) {
             buffer.writeResourceLocation(value);

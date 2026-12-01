@@ -1,5 +1,5 @@
 {
-  "itemGroup.unraveling_spells.material_tab": "ISS: Unraveling Spells",
+  "itemGroup.unraveling_spells.material_tab": "Unraveling the Spells",
 
   "block.unraveling_spells.magic_lectern": "Magic lectern",
   "block.unraveling_spells.shriving_forge": "Shriving forge",
@@ -7,10 +7,10 @@
   "ui.unraveling_spells.school_choose": "Choose Magic Schools to study",
   "ui.unraveling_spells.school_choose2": "Left to study:",
   "ui.unraveling_spells.no_spells": "No spells found",
-  "ui.unraveling_spells.magic_lectern.scroll_storage": "Spell Scrolls: %s/%s",
+  "ui.unraveling_spells.magic_lectern.scroll_storage": "Encrypted scrolls: %s/%s",
   "ui.unraveling_spells.magic_lectern.eldritch_storage": "Eldritch Manuscripts: %s/%s",
   "ui.unraveling_spells.question.title": "Important information",
-  "ui.unraveling_spells.question.text": "How to start learning magic? First, you need to choose the schools you want to study. But be careful! Once you've chosen a school, you can't change it without losing your resources. To change schools, you can find the Scroll of Oblivion in dungeons, which can clear your school selection but also erase your learned spells.\nHow to start learning spells? The most important thing for learning spells is the Spell Scrolls, which can also be found in dungeons or purchased from traders. To put them in your inventory, hold them in your hand and RMB on the Magic Lectern. To remove them from the lectern, hold down the SHIFT key and RMB.\nMany things in the lectern's interface can be done faster or explained in more detail by holding down SHIFT",
+  "ui.unraveling_spells.question.text": "How to start learning magic? First, you need to choose the schools you want to study. But be careful! Once you've chosen a school, you can't change it without losing your resources. To change schools, you can find the Scroll of Oblivion in dungeons, which can clear your school selection but also erase your learned spells.\nHow to start learning spells? The most important thing for learning spells is the Encrypted scrolls, which can also be found in dungeons or purchased from traders. To put them in your inventory, hold them in your hand and RMB on the Magic Lectern. To remove them from the lectern, hold down the SHIFT key and RMB.\nMany things in the lectern's interface can be done faster or explained in more detail by holding down SHIFT",
 
   "ui.unraveling_spells.button.done": "Done",
   "ui.unraveling_spells.button.hold": "Hold for study",
@@ -34,6 +34,16 @@
   "ui.unraveling_spells.tooltip.info": "Information",
   "ui.unraveling_spells.tooltip.conflicts": "Conflicts",
   "ui.unraveling_spells.tooltip.learning_cost": "Cost: %s",
+  "ui.unraveling_spells.tooltip.learning_conflict": "Conflict!",
+  "ui.unraveling_spells.tooltip.player_tab": "Player",
+  "ui.unraveling_spells.tooltip.school_tab": "Schools",
+  "ui.unraveling_spells.tooltip.spell_tab": "Spells",
+  "ui.unraveling_spells.tooltip.return_book": "Return the book",
+
+  "ui.unraveling_spells.characteristics.shift": "(Hold SHIFT to get more info)",
+
+  "ui.unraveling_spells.playertab.learned_spells": "Spells learned: %s/%s",
+  "ui.unraveling_spells.playertab.learned_schools": "Schools learned: %s/%s",
 
   "spell.unraveling_spells.not_learned": "Unknown spell",
   "spell.unraveling_spells.cast_type.none": "None",
@@ -41,8 +51,12 @@
   "spell.unraveling_spells.cast_type.long": "Long",
   "spell.unraveling_spells.cast_type.continuous": "Continuous",
 
-  "item.unraveling_spells.spell_scroll": "Spell Scroll",
+  "item.unraveling_spells.spell_scroll": "Encrypted scroll",
   "item.unraveling_spells.oblivion_scroll": "Scroll of Oblivion",
+  "item.unraveling_spells.revealing_book": "Revealing book",
+  "item.unraveling_spells.revealing_book.fullness": "%s/%s",
+
+  "item.unraveling_spells.revealing_book.description": "In this book, you can learn magic\nIt works like a bundle for items",
 
   "item.unraveling_spells.spell_scroll.description": "It contains ancient knowledge",
   "item.unraveling_spells.spell_scroll.description2": "Gives you the opportunity to learn spells",
@@ -52,7 +66,7 @@
   "item.unraveling_spells.oblivion_scroll.confirm": "Are you sure you want to erase your learned schools and spells? Use the scroll with the SHIFT key pressed to confirm!",
   "item.unraveling_spells.eldritch_manuscript.magic_lectern": "Can be used in the Magic Lectern to learn Eldritch spells",
 
-  "jei.unraveling_spells.magic_lectern.description": "The main workstation for learning. Use it to choose magic schools and learn spells with Spell Scrolls",
-  "jei.unraveling_spells.spell_scroll.description": "The ancient knowledge contained in the scroll. Using it in Magic lectern will be able to give you 1 learned spell. It can be found in dungeon chests,as well as purchased from mage traders",
-  "jei.unraveling_spells.oblivion_scroll.description": "It can be found with a rare chance in dungeon chests and at mage merchants. The ability to forget your knowledge of learned schools and spells"
+  "jei.unraveling_spells.magic_lectern.description": "The main workstation for learning. Use it to choose magic schools and learn spells with Encrypted scrolls",
+  "jei.unraveling_spells.spell_scroll.description": "The ancient knowledge contained in the scroll. Using it in Magic lectern will be able to give you 1 learned spell. It can be found in dungeon chests",
+  "jei.unraveling_spells.oblivion_scroll.description": "It can be found with a rare chance in dungeon chests. The ability to forget your knowledge of learned schools and spells"
 }

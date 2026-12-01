@@ -28,8 +28,7 @@ public class ShrivingForgeMenu extends AbstractContainerMenu {
         this(containerId, inventory, requireForge(inventory, buffer), new SimpleContainerData(2));
     }
 
-    public ShrivingForgeMenu(int containerId, Inventory inventory, ShrivingForgeTile blockEntity,
-                             ContainerData data) {
+    public ShrivingForgeMenu(int containerId, Inventory inventory, ShrivingForgeTile blockEntity, ContainerData data) {
         super(utsMenuRegistry.SHRIVING_FORGE_MENU.get(), containerId);
         this.blockEntity = blockEntity;
         this.data = data;
@@ -94,6 +93,7 @@ public class ShrivingForgeMenu extends AbstractContainerMenu {
         if (sourceStack.isEmpty()) sourceSlot.set(ItemStack.EMPTY);
         else sourceSlot.setChanged();
         sourceSlot.onTake(player, sourceStack);
+
         return copy;
     }
 

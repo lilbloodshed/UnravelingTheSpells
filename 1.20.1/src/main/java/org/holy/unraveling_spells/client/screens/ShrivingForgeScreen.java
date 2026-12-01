@@ -1,4 +1,4 @@
-package org.holy.unraveling_spells.client;
+package org.holy.unraveling_spells.client.screens;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;

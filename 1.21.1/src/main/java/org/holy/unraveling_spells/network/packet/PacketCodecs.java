@@ -13,6 +13,5 @@ final class PacketCodecs {
     static final StreamCodec<ByteBuf, List<ResourceLocation>> RESOURCE_LOCATION_LIST =
             ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_KNOWLEDGE_ENTRIES));
 
-    private PacketCodecs() {
-    }
+    private PacketCodecs() { }
 }

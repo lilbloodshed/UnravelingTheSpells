@@ -7,14 +7,12 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 logoFile="unravelingspells_icon.png"
+displayURL = "${mod_display_url}"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
 [[mixins]]
 config="unraveling_spells.irons_spellbooks.mixins.json"
-
-[[mixins]]
-config="unraveling_spells.jei.mixins.json"
 
 [[dependencies.${mod_id}]]
 modId="neoforge"
@@ -41,5 +39,12 @@ side="BOTH"
 modId="jei"
 type="optional"
 versionRange="[19.22.0.315,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="animlib"
+type="optional"
+versionRange="[1,)"
 ordering="AFTER"
 side="CLIENT"

@@ -1,4 +1,4 @@
-package org.holy.unraveling_spells.client;
+package org.holy.unraveling_spells.client.screens.magic_lectern;
 
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
@@ -10,13 +10,13 @@ import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.registries.ItemRegistry;
 import io.redspace.ironsspellbooks.util.TooltipsUtils;
-import net.minecraft.Util;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
@@ -25,25 +25,24 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.holy.unraveling_spells.Unraveling_spells;
 import org.holy.unraveling_spells.block.magic_lectern.MagicLecternMenu;
 import org.holy.unraveling_spells.block.magic_lectern.MagicLecternTile;
+import org.holy.unraveling_spells.capability.PlayerSpellProvider;
 import org.holy.unraveling_spells.capability.SpellLearningHelper;
 import org.holy.unraveling_spells.capability.school.PlayerSchool;
 import org.holy.unraveling_spells.capability.spell.PlayerSpell;
 import org.holy.unraveling_spells.client.buttons.*;
 import org.holy.unraveling_spells.client.components.ScrollableTextArea;
 import org.holy.unraveling_spells.compat.AnimationCompat;
-import org.holy.unraveling_spells.config.ClientConfiguration;
-import org.holy.unraveling_spells.config.Configuration;
-import org.holy.unraveling_spells.config.SpellConflictManager;
-import org.holy.unraveling_spells.config.SpellLearnedManager;
+import org.holy.unraveling_spells.config.*;
+import org.holy.unraveling_spells.util.ExperienceUtils;
 import org.holy.unraveling_spells.network.ModMessages;
 import org.holy.unraveling_spells.network.packet.RequestSyncPacket;
 import org.holy.unraveling_spells.network.packet.SchoolC2SPacket;
-import org.holy.unraveling_spells.network.packet.SpellC2SPacket;
 import org.holy.unraveling_spells.registries.utsItemRegistry;
 import org.lwjgl.glfw.GLFW;
 
@@ -62,8 +61,8 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     public static final int FONT_COLOR = 0xD9CAD5;
     public static final int FONTDISABLED_COLOR = 0x786D76;
 
-    int panelWidth, panelHeight, left, top;
-    private boolean isSyncing, isSyncingCommonConfig, isSyncingSchools, isSyncingSpells, isInitialized = false;
+    int panelWidth, panelHeight, left, top, centerX, centerY;
+    private boolean isSyncing, isSyncingCommonConfig, isSyncingSchools, isSyncingSpells, isSyncingSchoolGroups, isInitialized = false;
 
     private LearningTab activeLearningTab = LearningTab.SCHOOLS;
     private Enum<ClientConfiguration.GUItype> guiType = ClientConfiguration.GUI_TYPE.get();
@@ -71,12 +70,22 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
     //************* SCHOOL *************
     private int currentIndex = 0;
+    private int points = 0;
     final int SCHOOLS_VISIBLE_COUNT = 3;
+    private final SchoolGroupManager groups = new SchoolGroupManager();
     private List<SchoolType> schoolTypes = new ArrayList<>();
+    private final List<SchoolEntry> schoolEntries = new ArrayList<>();
+    private final List<SpecialButton> trainingSchoolButtons = new ArrayList<>();
     private Set<ResourceLocation> selectedSchools = new CopyOnWriteArraySet<>();
     private Set<ResourceLocation> learnedSchools = new CopyOnWriteArraySet<>();
     private final List<ResourceLocation> syncedSchoolIds = new ArrayList<>();
-    SchoolType schoolDetailed;
+    SchoolEntry schoolDetailed;
+    int schoolDetailsScrollRows;
+    private boolean draggingSchoolDetailsScrollbar;
+    private Component hoveredSchoolNameTooltip;
+    private Component hoveredBookmarkTooltip;
+    private final int DETAILS_WINDOW_WIDTH = 250;
+    private final int DETAILS_WINDOW_HEIGHT = 120;
 
     final int SCHOOLBUTTON_WIDTH = 64;
     final int SCHOOLBUTTON_HEIGHT = 80;
@@ -94,7 +103,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     private Set<ResourceLocation> learnedSpells = new CopyOnWriteArraySet<>();
     private final List<ResourceLocation> syncedSpellIds = new ArrayList<>();
     AbstractSpell currentSpell = null;
-    SchoolType currentSchool = null;
+    SchoolEntry currentSchool = null;
     int currentSpellPage = 0;
     final List<SpellButton> visibleSpellButtons = new ArrayList<>();
     ArrowButton previousSpellPageButton;
@@ -102,7 +111,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     ArrowButton previousSchoolSwitchButton;
     ArrowButton nextSchoolSwitchButton;
     HoldSpellLearnButton learnSpellButton;
-    SchoolType pendingSchool;
+    SchoolEntry pendingSchool;
     SpellListTransition spellListTransition = SpellListTransition.NONE;
     float schoolPanelYOffset;
     float spellTabContentAlpha = 1.0f;
@@ -133,16 +142,33 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     ScrollableTextArea questionTextArea;
 
     private final MagicLecternAnims anims = new MagicLecternAnims(this);
+    private final MagicLecternParticles particles = new MagicLecternParticles(this);
 
     private enum LearningTab {
         SCHOOLS,
-        SPELLS
+        SPELLS,
+        PLAYERINFO,
+        DEVELOPER
     }
 
     enum SpellListTransition {
         NONE,
         EXITING,
         ENTERING
+    }
+
+    static record SchoolEntry(ResourceLocation id, SchoolType school, SchoolGroupManager.SchoolGroup group) {
+        boolean isGroup() {
+            return group != null;
+        }
+
+        Set<ResourceLocation> memberSchoolIds() {
+            return group == null ? Set.of(id) : group.schools();
+        }
+
+        Component displayName() {
+            return group == null ? school.getDisplayName() : SchoolGroupManager.getNameComponent(group.nameKey());
+        }
     }
 
     private enum SpellInfoTab {
@@ -153,6 +179,8 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
     public MagicLecternScreen(MagicLecternMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
+        this.imageWidth = 288;
+        this.imageHeight = 160;
     }
 
     public void setTotalPlayerXP(int total_player_xp) {
@@ -161,6 +189,14 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
     private boolean isConfigXPType() {
         return Configuration.getSchoolPriceType() == Configuration.LearnType.XP;
+    }
+
+    private boolean isConfigPointsType() {
+        return Configuration.getSchoolPriceType() == Configuration.LearnType.POINTS;
+    }
+
+    private boolean isConfigStandardType() {
+        return Configuration.getSchoolPriceType() == Configuration.LearnType.STANDARD;
     }
 
     @Override
@@ -185,6 +221,8 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
         left = (this.width - 288) / 2;
         top = (this.height - 160) / 2;
+        centerX = left + (panelWidth / 2);
+        centerY = top + (panelHeight / 2);
 
         spellTextArea = new ScrollableTextArea(font,
                 getSpellInfoX(), getSpellInfoY(),
@@ -211,22 +249,28 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     @Override
     public void removed() {
         anims.removed();
+        particles.reset();
         super.removed();
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+        hoveredSchoolNameTooltip = null;
+        hoveredBookmarkTooltip = null;
         anims.render(guiGraphics, mouseX, mouseY, ticks);
         super.render(guiGraphics, mouseX, mouseY, ticks);
 
         if (isSyncing) {
-            guiGraphics.drawString(font, "Synchronization...",
-                    left + (panelWidth - font.width("Synchronization...")) / 2,
-                    top + (panelHeight / 2) - 3, FONT_COLOR, true);
+            guiGraphics.drawCenteredString(font, "Synchronization...",
+                    centerX,
+                    centerY - 3, FONT_COLOR);
         }
 
         renderSpellLearningFill(guiGraphics);
         renderSpellLearningCostTooltip(guiGraphics, mouseX, mouseY);
+        if (!isSyncing) {
+            particles.renderParticles(guiGraphics);
+        }
 
         if (schoolDetailsWindowOpen) {
             renderSchoolDetailsWindow(guiGraphics, mouseX, mouseY);
@@ -236,21 +280,36 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
             renderQuestionWindow(guiGraphics, mouseX, mouseY);
         }
 
+        if (hoveredSchoolNameTooltip != null && !schoolDetailsWindowOpen && !questionWindowOpen) {
+            guiGraphics.renderTooltip(font, hoveredSchoolNameTooltip, mouseX, mouseY);
+        }
+
+        if (hoveredBookmarkTooltip != null) {
+            guiGraphics.renderTooltip(font, hoveredBookmarkTooltip, mouseX, mouseY);
+        }
+
         if (isDevEnabled) {
             guiGraphics.drawString(font, "total_player_xp : "+total_player_xp, 0, 0, FONT_COLOR, true);
             guiGraphics.drawString(font, "learnedSchools : "+learnedSchools.size()+" "+learnedSchools, 0, 8, FONT_COLOR, true);
             guiGraphics.drawString(font, "selectedSchools : "+selectedSchools.size(), 0, 16, FONT_COLOR, true);
-            guiGraphics.drawString(font, "requiredSchoolCount : "+getRequiredSchoolCount(), 0, 24, FONT_COLOR, true);
-            guiGraphics.drawString(font, "remainingSchoolSlots : "+getRemainingSchoolSlots(), 0, 32, FONT_COLOR, true);
+            guiGraphics.drawString(font, "costPoints : "+ points, 0, 24, FONT_COLOR, true);
+            guiGraphics.drawString(font, "remainingSchoolSlots : "+ getRemainingSchoolSlots(), 0, 32, FONT_COLOR, true);
+            guiGraphics.drawString(font, "learnedEligibleSchoolCount : "+ getLearnedEligibleSchoolCount(), 0, 40, FONT_COLOR, true);
 
-            guiGraphics.drawString(font, "school_price_type : "+Configuration.SCHOOLS_PRICE_TYPE.get(), 0, 48, FONT_COLOR, true);
-            guiGraphics.drawString(font, "school_xp_allow_bulk_learning : "+Configuration.XP_ALLOW_BULK_LEARNING.get(), 0, 56, FONT_COLOR, true);
+            guiGraphics.drawString(font, "school_price_type : "+Configuration.getSchoolPriceType(), 0, 50, FONT_COLOR, true);
+            guiGraphics.drawString(font, "school_xp_allow_bulk_learning : "+Configuration.isSchoolXpBulkLearningAllowed(), 0, 58, FONT_COLOR, true);
         }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (schoolDetailsWindowOpen) {
+            if (button == 0 && getSchoolDetailsMaxScrollRows(schoolDetailed) > 0
+                    && isInsideSchoolDetailsScrollbar(mouseX, mouseY)) {
+                draggingSchoolDetailsScrollbar = true;
+                updateSchoolDetailsScrollFromMouse(mouseY);
+                return true;
+            }
             if (button == 0 && (isSchoolDetailsCloseButtonHovered(mouseX, mouseY)
                     || !isInsideSchoolDetailsWindow(mouseX, mouseY))) {
                 anims.closeSchoolDetails();
@@ -281,6 +340,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (schoolDetailsWindowOpen) {
+            draggingSchoolDetailsScrollbar = false;
             return true;
         }
         if (questionWindowOpen) {
@@ -296,6 +356,12 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (schoolDetailsWindowOpen) {
+            if (isInsideSchoolDetailsSpellViewport(mouseX, mouseY)
+                    && getSpellsForSchoolEntry(schoolDetailed).size() > getSchoolDetailsVisibleSpellCount()) {
+                int maxScroll = getSchoolDetailsMaxScrollRows(schoolDetailed);
+                schoolDetailsScrollRows = Math.max(0, Math.min(maxScroll,
+                        schoolDetailsScrollRows + (delta < 0 ? 1 : -1)));
+            }
             return true;
         }
         if (questionWindowOpen) {
@@ -311,6 +377,9 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (schoolDetailsWindowOpen) {
+            if (draggingSchoolDetailsScrollbar && button == 0) {
+                updateSchoolDetailsScrollFromMouse(mouseY);
+            }
             return true;
         }
         if (questionWindowOpen) {
@@ -350,8 +419,10 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         if (!isSyncing) {
             if (activeLearningTab == LearningTab.SCHOOLS) {
                 renderSchoolsTab(guiGraphics, i, i1, v);
-            } else {
+            } else if (activeLearningTab == LearningTab.SPELLS){
                 renderSpellsTab(guiGraphics, i, i1, v);
+            } else if (activeLearningTab == LearningTab.PLAYERINFO) {
+                renderPlayerTab(guiGraphics, i, i1, v);
             }
         }
     }
@@ -367,78 +438,105 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     void learningSchoolsTab(boolean allowAnimation) {
         activeLearningTab = LearningTab.SCHOOLS;
         clearWidgets();
+        trainingSchoolButtons.clear();
+        particles.clearSchoolParticles();
         learnSpellButton = null;
         anims.resetSchoolButtonAnimation();
 
-        int visibleSchoolCount = Math.min(SCHOOLS_VISIBLE_COUNT, schoolTypes.size() - currentIndex);
-        int lastSchoolButtonX = visibleSchoolCount > 0
-                ? getSchoolButtonX(visibleSchoolCount - 1)
-                : 0;
-        boolean animateSchoolButtons = allowAnimation
-                && AnimationCompat.isEnabled()
-                && visibleSchoolCount > 0;
+        int schoolCount = schoolEntries.size();
+        int visibleSchoolCount = Math.min(SCHOOLS_VISIBLE_COUNT, schoolCount - currentIndex);
+        int lastSchoolButtonX = visibleSchoolCount > 0 ? getSchoolButtonX(visibleSchoolCount - 1) : 0;
+        boolean animateSchoolButtons = allowAnimation && AnimationCompat.isEnabled() && visibleSchoolCount > 0;
 
         for (int i = 0; i < SCHOOLS_VISIBLE_COUNT; i++) {
             int schoolIndex = currentIndex + i;
-            if (schoolIndex >= schoolTypes.size()) break;
+            SchoolEntry entry = schoolIndex < schoolEntries.size() ? schoolEntries.get(schoolIndex) : null;
+            SchoolType school = entry == null ? null : entry.school();
 
-            SchoolType school = schoolTypes.get(schoolIndex);
-            if (school == null) return;
-
+            final int buttonIndex = i;
             final Button[] detailsButtonRef = new Button[1];
-
             final int BUTTON_X = getSchoolButtonX(i);
-            final int BUTTON_START_X = animateSchoolButtons ? lastSchoolButtonX : BUTTON_X;
-            final int BUTTON_BASE_Y = top + (panelHeight / 2) - (SCHOOLBUTTON_HEIGHT / 2);
+            final int BUTTON_START_X = animateSchoolButtons && entry != null ? lastSchoolButtonX : BUTTON_X;
+            final int BUTTON_BASE_Y = centerY - (SCHOOLBUTTON_HEIGHT / 2);
             final int BUTTON_SELECTED_Y = BUTTON_BASE_Y - 5;
-            final int BUTTON_Y = selectedSchools.contains(school.getId()) ? BUTTON_SELECTED_Y : BUTTON_BASE_Y;
+            final int BUTTON_Y = entry != null && selectedSchools.contains(entry.id()) ? BUTTON_SELECTED_Y : BUTTON_BASE_Y;
 
             SpecialButton schoolButton = new SpecialButton(BUTTON_START_X, BUTTON_Y, SCHOOLBUTTON_WIDTH, SCHOOLBUTTON_HEIGHT) {
                 @Override
                 public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
                     super.render(guiGraphics, mouseX, mouseY, ticks);
 
-                    String displayText = school.getDisplayName().getString();
+                    particles.renderSchoolButtonParticles(guiGraphics, buttonIndex,
+                            getX(), getY(), getWidth(), getHeight(),
+                            entry != null && isSchoolChoiceLearned(entry));
 
-                    AnimationCompat.TextEffect titleEffect = isSchoolContains()
-                            ? AnimationCompat.TextEffect.turbulence(0.3f, 1f)
+                    if (entry == null) return;
+
+                    String displayText = getSchoolName(entry, 10);
+                    String fullName = entry.displayName().getString();
+                    int titleY = getY() + 12;
+                    if (displayText.length() < fullName.length()
+                            && mouseX >= getX() + 4 && mouseX < getX() + getWidth() - 4
+                            && mouseY >= titleY && mouseY < titleY + font.lineHeight) {
+                        hoveredSchoolNameTooltip = entry.displayName();
+                    }
+
+                    AnimationCompat.AnimEffect titleEffect = isSchoolContains()
+                            ? AnimationCompat.AnimEffect.turbulence(0.3f, 1f)
                             : null;
                     AnimationCompat.drawText(guiGraphics, font, displayText,
                             getX() + (getWidth() - font.width(displayText)) / 2,
-                            getY() + 10,
+                            getY() + 12,
                             getTitleColor(),
                             true,
                             titleEffect);
 
-                    renderSchoolIcon(guiGraphics, school, getX() + 16, getY() + 20);
+                    if (isConfigPointsType()) {
+                        for(int n = 0; n < 3; n++) {
+                            int cost = Configuration.getSchoolPointsCost(entry.id());
+
+                            if (cost >= n+1) guiGraphics.blit(TEXTURE_BUTTONS, getX() + 17 + ((9 + 2)*n), getY() + 66, 240, 48, 9, 9);
+                            else guiGraphics.blit(TEXTURE_BUTTONS, getX() + 17 + ((9 + 2)*n), getY() + 66, 240, 32, 9, 9);
+                        }
+                    }
+
+                    renderSchoolIcon(guiGraphics, entry, getX() + 16, getY() + 25);
                     guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
                 }
 
                 @Override
                 public void onPress() {
-                    ResourceLocation schoolId = school.getId();
-                    if (schoolListAnimating || learnedSchools.contains(schoolId)) return;
-                    if (Configuration.isMaxSchoolsLimitEnabled()
-                            && learnedSchools.size() >= getRequiredSchoolCount()) return;
+                    if (entry == null) return;
+                    ResourceLocation schoolId = entry.id();
+                    if (schoolListAnimating || isSchoolChoiceLearned(entry)) return;
+                    if (!selectedSchools.contains(schoolId)
+                            && !isConfigPointsType()
+                            && getRemainingSchoolSlots() <= 0) return;
 
                     if (isSchoolContains()) {
                         selectedSchools.remove(schoolId);
+
+                        if (isConfigPointsType()) points -= Configuration.getSchoolPointsCost(schoolId);
+
                         anims.animButtonYTo(this, BUTTON_BASE_Y);
-                        anims.animButtonYTo(detailsButtonRef[0], BUTTON_BASE_Y + 60);
+                        anims.animButtonYTo(detailsButtonRef[0], BUTTON_BASE_Y + 25);
+                    } else if (isConfigXPType()) {
+                        if ((!Configuration.isSchoolXpBulkLearningAllowed() && !selectedSchools.isEmpty())
+                                || getRemainingSchoolSlots() <= 0) return;
+                        selectedSchools.add(schoolId);
+                        anims.animButtonYTo(this, BUTTON_SELECTED_Y);
+                        anims.animButtonYTo(detailsButtonRef[0], BUTTON_SELECTED_Y + 25);
+                    } else if (isConfigPointsType()) {
+                        if (Configuration.getSchoolPointsCost(schoolId) > getRemainingStudyPoints()) return;
+                        selectedSchools.add(schoolId);
+                        points += Configuration.getSchoolPointsCost(schoolId);
+                        anims.animButtonYTo(this, BUTTON_SELECTED_Y);
+                        anims.animButtonYTo(detailsButtonRef[0], BUTTON_SELECTED_Y + 25);
                     } else {
-                        if (isConfigXPType()
-                                && (Configuration.isSchoolXpBulkLearningAllowed() || selectedSchools.isEmpty())
-                                && selectedSchools.size() < getRemainingSchoolSlots()) {
-                            selectedSchools.add(schoolId);
-                            anims.animButtonYTo(this, BUTTON_SELECTED_Y);
-                            anims.animButtonYTo(detailsButtonRef[0], BUTTON_SELECTED_Y + 60);
-                        } else if (!isConfigXPType()){
-                            if (selectedSchools.size() < getRemainingSchoolSlots()) {
-                                selectedSchools.add(schoolId);
-                                anims.animButtonYTo(this, BUTTON_SELECTED_Y);
-                                anims.animButtonYTo(detailsButtonRef[0], BUTTON_SELECTED_Y + 60);
-                            }
-                        }
+                        if (getRemainingSchoolSlots() <= 0) return;
+                        selectedSchools.add(schoolId);
+                        anims.animButtonYTo(this, BUTTON_SELECTED_Y);
+                        anims.animButtonYTo(detailsButtonRef[0], BUTTON_SELECTED_Y + 25);
                     }
                 }
 
@@ -462,36 +560,38 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
                 @Override
                 public boolean isSchoolContains() {
-                    ResourceLocation schoolId = school.getId();
-                    return selectedSchools.contains(schoolId) || learnedSchools.contains(schoolId);
+                    return entry != null && selectedSchools.contains(entry.id());
+                }
+
+                @Override
+                public boolean isSchoolLearned() {
+                    return entry != null && isSchoolChoiceLearned(entry);
+                }
+
+                @Override
+                public boolean isActive() {
+                    return entry != null && !isSchoolLearned() && canSelectSchool(entry.id());
+                }
+
+                @Override
+                public boolean isEmpty() {
+                    return entry == null;
                 }
             };
+            schoolButton.active = entry != null
+                    && !isSchoolChoiceLearned(entry)
+                    && canSelectSchool(entry.id());
+            trainingSchoolButtons.add(schoolButton);
 
             Button detailsButton = new Button(new Button.Builder(Component.literal(""), button1 -> {})
-                    .pos(schoolButton.getX() + (SCHOOLBUTTON_WIDTH - 58) / 2, schoolButton.getY() + 60)
-                    .size(58, 12)) {
+                    .pos(schoolButton.getX() + 16, schoolButton.getY() + 25)
+                    .size(32, 38)) {
                 @Override
                 protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
                     guiGraphics.setColor(1.0f, 1.0f, 1.0f, this.alpha);
 
-                    ResourceLocation fallbackDetails = ResourceLocation.fromNamespaceAndPath(
-                            Unraveling_spells.MODID,
-                            "textures/gui/icons/details_en_us.png");
-                    ResourceLocation localizedDetails = ResourceLocation.fromNamespaceAndPath(
-                            Unraveling_spells.MODID,
-                            "textures/gui/icons/details_" + getMinecraft().options.languageCode + ".png");
-                    ResourceLocation pathDetails = getMinecraft().getResourceManager()
-                            .getResource(localizedDetails)
-                            .isPresent()
-                            ? localizedDetails
-                            : fallbackDetails;
-
-                    if (!isMouseOver(mouseX,mouseY)) guiGraphics.blit(
-                            pathDetails,
-                            getX(), getY(), 0, 0, 58, 12, 64, 32);
-                    if (isMouseOver(mouseX,mouseY)) guiGraphics.blit(
-                            pathDetails,
-                            getX(), getY(), 0, 16, 58, 12, 64, 32);
+                    if (isMouseOver(mouseX,mouseY)) guiGraphics.blit(ResourceLocation.fromNamespaceAndPath("unraveling_spells", "textures/gui/icons/schools/details.png"),
+                            getX()-1, getY()-1, 0, 0, 34, 40, 34, 40);
                     guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
                 }
 
@@ -503,9 +603,11 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
                 @Override
                 public void onPress() {
-                    anims.openSchoolDetails(school);
+                    if (entry != null) anims.openSchoolDetails(entry);
                 }
             };
+            detailsButton.visible = entry != null;
+            detailsButton.active = entry != null;
             detailsButtonRef[0] = detailsButton;
 
             if (animateSchoolButtons) {
@@ -515,7 +617,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                         schoolButton,
                         detailsButton,
                         BUTTON_X,
-                        BUTTON_X + (SCHOOLBUTTON_WIDTH - 58) / 2);
+                        BUTTON_X + 16);
             }
 
             addRenderableWidget(schoolButton);
@@ -523,8 +625,8 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         }
 
         ArrowButton nextButton = new ArrowButton(
-                Math.round(left + ((float) panelWidth / 2) + (SCHOOLBUTTON_STEP * ((float) SCHOOLS_VISIBLE_COUNT / 2))) - (SCHOOLBUTTON_GAP+9) + 10,
-                top + (panelHeight / 2) - 5, "right") {
+                Math.round(centerX + (SCHOOLBUTTON_STEP * ((float) SCHOOLS_VISIBLE_COUNT / 2))) - (SCHOOLBUTTON_GAP+9) + 10,
+                centerY - 5, "right") {
             @Override
             public void onPress() {
                 if (!schoolListAnimating && isActive()) {
@@ -537,13 +639,13 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
             @Override
             public boolean isActive() {
                 return !schoolListAnimating
-                        && currentIndex + SCHOOLS_VISIBLE_COUNT < schoolTypes.size();
+                        && currentIndex + SCHOOLS_VISIBLE_COUNT < schoolEntries.size();
             }
         };
 
         ArrowButton backButton = new ArrowButton(
-                Math.round(left + ((float) panelWidth / 2) - (SCHOOLBUTTON_STEP * ((float) SCHOOLS_VISIBLE_COUNT / 2))) - 10,
-                top + (panelHeight / 2) - 5, "left") {
+                Math.round(centerX - (SCHOOLBUTTON_STEP * ((float) SCHOOLS_VISIBLE_COUNT / 2))) - 10,
+                centerY - 5, "left") {
             @Override
             public void onPress() {
                 if (!schoolListAnimating && isActive()) {
@@ -561,22 +663,33 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         };
 
         ClassicButton confirmButton = new HoldConfirmButton(
-                left + (panelWidth / 2) - (128/2), top + panelHeight - 30,
+                centerX - (128/2), top + panelHeight - 30,
                 128, 18, Component.translatable(String.format("ui.unraveling_spells.button.need",
-                getRemainingSchoolSlots() - selectedSchools.size()))) {
+                getRemainingSchoolSlots()))) {
             @Override
             public boolean isActive() {
-                if (selectedSchools.isEmpty() || selectedSchools.size() > getRemainingSchoolSlots()) return false;
+                if (selectedSchools.isEmpty()) return false;
+                if (isConfigStandardType()) {
+                    return selectedSchools.size() == getUnselectedSchoolSlotCount();
+                }
+                if (isConfigPointsType()) {
+                    return canCompletePointsSelection();
+                }
                 if (isConfigXPType()) {
+                    if (!Configuration.isSchoolXpBulkLearningAllowed() && selectedSchools.size() != 1) return false;
+                    if (Configuration.isSchoolXpMaxSchoolsLimitEnabled()
+                            && selectedSchools.size() > getSchoolSelectionLimit() - getLearnedEligibleSchoolCount()) return false;
                     return getMinecraft().player != null
                             && getMinecraft().player.experienceLevel >= Configuration.getXpMinimumLevel()
-                            && total_player_xp >= xpCostSchools();
+                            && getCurrentPlayerTotalXP() >= xpCostSchools();
                 } else {
-                    if (selectedSchools.size() == getRemainingSchoolSlots()) {
-                        return true;
-                    }
+                    return true;
                 }
-                return false;
+            }
+
+            @Override
+            public boolean isHidden() {
+                return isConfigPointsType() && (selectedSchools.isEmpty() || !canCompletePointsSelection());
             }
 
             @Override
@@ -592,7 +705,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
             @Override
             public String getTitle() {
-                if (!isConfigXPType()) {
+                if (isConfigStandardType()) {
                     if (isActive()) {
                         if (Screen.hasShiftDown()) {
                             return Component.translatable("ui.unraveling_spells.button.done").getString();
@@ -600,13 +713,26 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                         return Component.translatable("ui.unraveling_spells.button.hold").getString();
                     }
                     return String.format(Component.translatable("ui.unraveling_spells.button.need").getString(),
-                            (getRemainingSchoolSlots() - selectedSchools.size()));
+                            getRemainingSchoolSlots());
+                } else if (isConfigPointsType()) {
+                    if (isActive()) return Component.translatable("ui.unraveling_spells.button.hold").getString();
+                    return Component.translatable("ui.unraveling_spells.button.need",
+                            getRemainingStudyPoints()).getString();
                 } else {
                     if(Screen.hasShiftDown()) {
-                        return String.format(Component.translatable("ui.unraveling_spells.button.cost_exp").getString(),
-                                xpCostSchools());
+                        int xpCost = xpCostSchools();
+                        String costText = String.format(
+                                Component.translatable("ui.unraveling_spells.button.cost_exp").getString(),
+                                xpCost);
+                        if (getMinecraft().player == null) return costText;
+
+                        ExperienceUtils.XpCostBreakdown breakdown = ExperienceUtils.getCostBreakdown(
+                                getMinecraft().player,
+                                xpCost);
+                        return costText + String.format(" (%d.%d lvl)",
+                                breakdown.levels(), breakdown.points());
                     }
-                    if (total_player_xp >= xpCostSchools()) {
+                    if (getCurrentPlayerTotalXP() >= xpCostSchools()) {
                         return Component.translatable("ui.unraveling_spells.button.hold").getString();
                     } else {
                         return Component.translatable("ui.unraveling_spells.button.not_enough").getString();
@@ -617,9 +743,11 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
         addRenderableWidget(nextButton);
         addRenderableWidget(backButton);
-        int requiredSchoolCount = getRequiredSchoolCount();
-        if (requiredSchoolCount == 0
-                || learnedSchools.size() < requiredSchoolCount || isConfigXPType()) addRenderableWidget(confirmButton);
+        if (isConfigStandardType()) {
+            if (getRemainingSchoolSlots() > 0 || !selectedSchools.isEmpty()) addRenderableWidget(confirmButton);
+        } else {
+            addRenderableWidget(confirmButton);
+        }
 
         renderBookmarks();
 
@@ -634,51 +762,172 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         }
     }
 
-    private int xpCostSchools() {
-        return Configuration.getSchoolXpCost(selectedSchools, learnedSchools.size());
+    private int getLearnedEligibleSchoolCount() {
+        return (int) schoolEntries.stream().filter(this::isSchoolChoiceLearned).count();
+    }
+
+    private int getSchoolSelectionLimit() {
+        int available = schoolEntries.size();
+        int configuredLimit = Configuration.getMaxStandardSchools();
+
+        return switch (Configuration.getSchoolPriceType()) {
+            case STANDARD -> configuredLimit == 0 ? available : Math.min(configuredLimit, available);
+            case XP -> !Configuration.isSchoolXpMaxSchoolsLimitEnabled() || configuredLimit == 0 ? available : Math.min(configuredLimit, available);
+            case POINTS -> available;
+        };
+    }
+
+    private int getMaximumAffordableSchoolCount() {
+        List<Integer> schoolCosts = schoolEntries.stream()
+                .filter(school -> !isSchoolChoiceLearned(school))
+                .map(school -> Configuration.getSchoolPointsCost(school.id()))
+                .sorted()
+                .toList();
+        int remainingPoints = getRemainingStudyPoints() + points;
+        int additionalAffordableSchools = 0;
+        for (int cost : schoolCosts) {
+            if (cost > remainingPoints) break;
+            remainingPoints -= cost;
+            additionalAffordableSchools++;
+        }
+        return getLearnedEligibleSchoolCount() + additionalAffordableSchools;
     }
 
     private int getRemainingSchoolSlots() {
-        return Math.max(0, getRequiredSchoolCount() - learnedSchools.size());
+        return Math.max(0, getUnselectedSchoolSlotCount() - selectedSchools.size());
     }
 
-    private ResourceLocation getSchoolIcon(SchoolType school) {
-        if (school == null || school.getId() == null) {
+    private int getUnselectedSchoolSlotCount() {
+        return Math.max(0, getSchoolSelectionLimit() - getLearnedEligibleSchoolCount());
+    }
+
+    private int getRemainingStudyPoints() {
+        return Math.max(0, Configuration.getMaxPoints() - getSpentStudyPoints() - points);
+    }
+
+    private int getSpentStudyPoints() {
+        return schoolEntries.stream()
+                .filter(this::isSchoolChoiceLearned)
+                .mapToInt(school -> Configuration.getSchoolPointsCost(school.id()))
+                .sum();
+    }
+
+    private boolean canSelectSchool(ResourceLocation schoolId) {
+        if (selectedSchools.contains(schoolId)) return true;
+        if (isConfigPointsType()) {
+            return Configuration.getSchoolPointsCost(schoolId) <= getRemainingStudyPoints();
+        }
+        if (isConfigXPType() && !Configuration.isSchoolXpBulkLearningAllowed()
+                && !selectedSchools.isEmpty()) {
+            return false;
+        }
+        return getRemainingSchoolSlots() > 0;
+    }
+
+    private boolean canCompletePointsSelection() {
+        int remainingBudget = Math.max(0, Configuration.getMaxPoints() - getSpentStudyPoints());
+        if (points == remainingBudget) return true;
+
+        return schoolEntries.stream()
+                .filter(school -> !isSchoolChoiceLearned(school))
+                .filter(school -> !selectedSchools.contains(school.id()))
+                .noneMatch(school -> Configuration.getSchoolPointsCost(school.id()) <= getRemainingStudyPoints());
+    }
+
+    private int xpCostSchools() {
+        return Configuration.getSchoolXpCost(selectedSchools, getLearnedEligibleSchoolCount());
+    }
+
+    private boolean isSchoolChoiceLearned(SchoolEntry entry) {
+        return groups.isChoiceLearned(entry.id(), learnedSchools);
+    }
+
+    private boolean isSchoolIdLearned(ResourceLocation schoolId) {
+        if (learnedSchools.contains(schoolId)) return true;
+        SchoolGroupManager.SchoolGroup group = groups.getGroupForSchool(schoolId);
+        return group != null && groups.isChoiceLearned(group.id(), learnedSchools);
+    }
+
+    private int getCurrentPlayerTotalXP() {
+        return Minecraft.getInstance().player == null
+                ? total_player_xp
+                : ExperienceUtils.getCurrentExperiencePoints(Minecraft.getInstance().player);
+    }
+
+    private ResourceLocation getSchoolIcon(ResourceLocation school) {
+        if (school == null) {
             return ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "textures/gui/icons/schools/null.png");
         }
 
-        ResourceLocation schoolIcon = ResourceLocation.fromNamespaceAndPath(
-                Unraveling_spells.MODID,
-                String.format("textures/gui/icons/schools/%s_school.png", school.getId().getPath().toLowerCase(Locale.ROOT))
-        );
-        if (Minecraft.getInstance().getResourceManager().getResource(schoolIcon).isEmpty()) {
-            return ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "textures/gui/icons/schools/null.png");
+        ResourceLocation schoolIcon = ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID,
+                String.format("textures/gui/icons/schools/%s_school.png", school.getPath().toLowerCase(Locale.ROOT)));
+        if (Minecraft.getInstance().getResourceManager().getResource(schoolIcon).isPresent()) {
+            return schoolIcon;
         }
-        return schoolIcon;
-    }
-
-    private int getRequiredSchoolCount() {
-        if (isConfigXPType() && !Configuration.XP_RESPECT_MAX_SCHOOLS.get()) return schoolTypes.size();
-        if (Configuration.MAX_SCHOOLS.get() == 0) return schoolTypes.size();
-        return Math.min(Configuration.getMaxSchools(), schoolTypes.size());
+        return ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "textures/gui/icons/schools/null.png");
     }
 
     private void refreshSchoolTypesFromConfig() {
         schoolTypes.clear();
+        schoolEntries.clear();
         schoolTypes.addAll(SchoolRegistry.REGISTRY.get().getValues());
         if (!Configuration.isEldritchSchoolLearningEnabled()) {
             schoolTypes.remove(SchoolRegistry.ELDRITCH.get());
         }
         schoolTypes.removeIf(school ->
                 Configuration.isSchoolLearningDisabled(school.getId()));
+        List<ResourceLocation> visibleIds = groups.getVisibleSchoolIds(
+                schoolTypes.stream().map(SchoolType::getId).toList());
+        for (ResourceLocation id : visibleIds) {
+            SchoolGroupManager.SchoolGroup group = groups.getGroup(id);
+            if (group != null) {
+                schoolEntries.add(new SchoolEntry(id, null, group));
+            } else {
+                SchoolType school = SchoolRegistry.getSchool(id);
+                if (school != null) schoolEntries.add(new SchoolEntry(id, school, null));
+            }
+        }
+        int lastPageIndex = schoolEntries.isEmpty()
+                ? 0
+                : ((schoolEntries.size() - 1) / SCHOOLS_VISIBLE_COUNT) * SCHOOLS_VISIBLE_COUNT;
+        currentIndex = Math.max(0, Math.min(currentIndex, lastPageIndex));
     }
 
-    private void renderSchoolIcon(GuiGraphics guiGraphics, SchoolType school, int x, int y) {
-        guiGraphics.blit(getSchoolIcon(school),
+    private void renderSchoolIcon(GuiGraphics guiGraphics, SchoolEntry school, int x, int y) {
+        guiGraphics.blit(getSchoolIcon(school.id()),
                 x, y,
                 0, 0,
                 32, 38,
                 32, 38);
+    }
+
+    private String getSchoolName(SchoolType school, int maxChars) {
+        return truncateSchoolName(school.getDisplayName().getString(), maxChars);
+    }
+
+    private String getSchoolName(SchoolEntry school, int maxChars) {
+        Component name = school.isGroup()
+                ? SchoolGroupManager.getNameComponent(groups.getName(school.id()))
+                : school.displayName();
+        return truncateSchoolName(name.getString(), maxChars);
+    }
+
+    private String truncateSchoolName(String name, int maxChars) {
+        char[] chars = name.toCharArray();
+        StringBuilder result = new StringBuilder();
+
+        if (chars.length > maxChars) {
+            for (int i = 0; i < maxChars; i++) {
+                if (i == maxChars - 2 || i == maxChars - 1) {
+                    result.append('.');
+                    continue;
+                }
+                result.append(chars[i]);
+            }
+        } else {
+            return name;
+        }
+        return result.toString();
     }
 
     //
@@ -688,6 +937,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     void learningSpellsTab() {
         activeLearningTab = LearningTab.SPELLS;
         clearWidgets();
+        particles.clearSchoolParticles();
         visibleSpellButtons.clear();
         previousSpellPageButton = null;
         nextSpellPageButton = null;
@@ -695,24 +945,17 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         nextSchoolSwitchButton = null;
         learnSpellButton = null;
 
-        List<SchoolType> learnedSchoolTypes = new ArrayList<>(learnedSchools.stream()
-                .map(id -> SchoolRegistry.REGISTRY.get().getValue(id))
-                .filter(school -> school != null)
-                .filter(school -> !Configuration.isSchoolLearningDisabled(school.getId()))
-                .filter(school -> Configuration.isEldritchSchoolLearningEnabled()
-                        || !SchoolRegistry.ELDRITCH.get().equals(school))
+        List<SchoolEntry> learnedSchoolEntries = new ArrayList<>(schoolEntries.stream()
+                .filter(this::isSchoolChoiceLearned)
                 .toList());
 
-        if (currentSchool != null
-                && (Configuration.isEldritchSchoolLearningEnabled()
-                || !SchoolRegistry.ELDRITCH.get().equals(currentSchool))
-                && learnedSchoolTypes.stream()
-                .noneMatch(school -> school.getId().equals(currentSchool.getId()))) {
-            learnedSchoolTypes.add(currentSchool);
+        if (currentSchool != null && learnedSchoolEntries.stream()
+                .noneMatch(school -> school.id().equals(currentSchool.id()))) {
+            learnedSchoolEntries.add(currentSchool);
         }
 
         if (currentSchool == null) {
-            currentSchool = learnedSchoolTypes.stream()
+            currentSchool = learnedSchoolEntries.stream()
                     .findFirst()
                     .orElse(null);
             currentSpellPage = 0;
@@ -729,17 +972,17 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
         createSpellsButtons();
 
-        int currentSchoolIndex = learnedSchoolTypes.indexOf(currentSchool);
+        int currentSchoolIndex = learnedSchoolEntries.indexOf(currentSchool);
         int schoolPanelX = left + 20;
-        int schoolArrowY = (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? top + panelHeight / 2 - 8 : top + 4;
+        int schoolArrowY = (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? centerY - 8 : top + 4;
 
         previousSchoolSwitchButton = new ArrowButton(
-                (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? schoolPanelX - 11 : left + (panelWidth / 2) - 64 - 12,
+                (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? schoolPanelX - 11 : centerX - 64 - 12,
                 schoolArrowY, "left") {
             @Override
             public void onPress() {
                 if (isActive()) {
-                    anims.switchSchoolWithSpellListAnimation(learnedSchoolTypes.get(currentSchoolIndex - 1));
+                    anims.switchSchoolWithSpellListAnimation(learnedSchoolEntries.get(currentSchoolIndex - 1));
                 }
             }
 
@@ -749,19 +992,19 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
             }
         };
         nextSchoolSwitchButton = new ArrowButton(
-                (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? schoolPanelX + 56 + 2 : left + (panelWidth / 2) + 64 + 3,
+                (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? schoolPanelX + 56 + 2 : centerX + 64 + 3,
                 schoolArrowY, "right") {
             @Override
             public void onPress() {
                 if (isActive()) {
-                    anims.switchSchoolWithSpellListAnimation(learnedSchoolTypes.get(currentSchoolIndex + 1));
+                    anims.switchSchoolWithSpellListAnimation(learnedSchoolEntries.get(currentSchoolIndex + 1));
                 }
             }
 
             @Override
             public boolean isActive() {
                 return active && spellListTransition == SpellListTransition.NONE &&
-                        currentSchoolIndex >= 0 && currentSchoolIndex + 1 < learnedSchoolTypes.size();
+                        currentSchoolIndex >= 0 && currentSchoolIndex + 1 < learnedSchoolEntries.size();
             }
         };
 
@@ -951,10 +1194,33 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     private List<AbstractSpell> getCurrentSchoolSpells() {
         if (currentSchool == null) return List.of();
 
+        if (currentSchool.isGroup()) return groups.getSpells(currentSchool.id());
+
         return allSpells.stream()
                 .filter(spell -> spell.getSchoolType() != null)
-                .filter(spell -> currentSchool.getId().equals(spell.getSchoolType().getId()))
+                .filter(spell -> currentSchool.id().equals(spell.getSchoolType().getId()))
                 .toList();
+    }
+
+    private List<AbstractSpell> getSpellsForSchoolEntry(SchoolEntry entry) {
+        if (entry == null) return List.of();
+        if (entry.isGroup()) return groups.getSpells(entry.id());
+        return allSpells.stream()
+                .filter(spell -> spell.getSchoolType() != null)
+                .filter(spell -> entry.id().equals(spell.getSchoolType().getId()))
+                .toList();
+    }
+
+    //
+    // PLAYER TAB ********************************************************
+    //
+
+    void playerInfoTab() {
+        activeLearningTab = LearningTab.PLAYERINFO;
+        clearWidgets();
+        particles.clear();
+
+        renderBookmarks();
     }
 
     //
@@ -975,11 +1241,11 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     }
 
     int getSchoolDetailsWindowX() {
-        return (width - 240) / 2; // SCHOOL_DETAILS_WINDOW_WIDTH = 240
+        return (width - DETAILS_WINDOW_WIDTH) / 2; // SCHOOL_DETAILS_WINDOW_WIDTH = 240
     }
 
     int getSchoolDetailsWindowY() {
-        return (height - 136) / 2; // SCHOOL_DETAILS_WINDOW_HEIGHT = 136
+        return (height - DETAILS_WINDOW_HEIGHT) / 2; // SCHOOL_DETAILS_WINDOW_HEIGHT = 136
     }
 
     int getQuestionWindowX() {
@@ -995,7 +1261,17 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     //
 
     private void renderSchoolsTab(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // pass
+        if (isConfigPointsType()) {
+            final int STEP = 2;
+            int maxPoints = Configuration.getMaxPoints();
+            int spentPoints = Math.min(maxPoints, getSpentStudyPoints() + points);
+            int pointsY = top + panelHeight - 25;
+            for (int i = 0; i < maxPoints; i++) {
+                int x = Math.round(left + ((float) panelWidth / 2) - (maxPoints * 14 + (maxPoints - 1) * STEP) / 2.0f + i * (14 + STEP));
+                int textureY = i < maxPoints - spentPoints ? 48 : 32;
+                guiGraphics.blit(TEXTURE_BUTTONS, x, pointsY, 224, textureY, 14, 14);
+            }
+        }
     }
 
     private void renderSpellsTab(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
@@ -1005,7 +1281,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         int SCHOOL_PANEL_WEIGHT = 56;
         int SCHOOL_PANEL_HEIGHT = 86;
         int SCHOOL_PANEL_X = left + 20;
-        int SCHOOL_PANEL_Y = top + (panelHeight/2) - (SCHOOL_PANEL_HEIGHT/2) + Math.round(schoolPanelYOffset);
+        int SCHOOL_PANEL_Y = centerY - (SCHOOL_PANEL_HEIGHT/2) + Math.round(schoolPanelYOffset);
 
         if (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) {
             guiGraphics.blitNineSliced(TEXTURE_BUTTONS, SCHOOL_PANEL_X, SCHOOL_PANEL_Y,
@@ -1019,13 +1295,12 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                     SCHOOL_PANEL_X + (SCHOOL_PANEL_WEIGHT/2) - 16,
                     SCHOOL_PANEL_Y + 10);
 
-            if (!learnedSchools.contains(currentSchool.getId())) {
+            if (!isSchoolChoiceLearned(currentSchool)) {
                 Component previewOnlyText = Component.translatable("ui.unraveling_spells.school.preview_only");
                 int previewTextWidth = SCHOOL_PANEL_WEIGHT - 8;
                 int previewTextX = SCHOOL_PANEL_X + 4;
                 int previewTextY = SCHOOL_PANEL_Y + 65;
-                int previewTextColor = ((int) (spellTabContentAlpha * 255.0f) << 24)
-                        | (FONTDISABLED_COLOR & 0xFFFFFF);
+                int previewTextColor = ((int) (spellTabContentAlpha * 255f) << 24) | FONTDISABLED_COLOR;
 
                 for (FormattedCharSequence line : font.split(previewOnlyText, previewTextWidth)) {
                     if (previewTextY + font.lineHeight > SCHOOL_PANEL_Y + SCHOOL_PANEL_HEIGHT - 1) { break; }
@@ -1040,7 +1315,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         } else if (guiType.equals(ClientConfiguration.GUItype.LARGER)) {
             SCHOOL_PANEL_WEIGHT = 128;
             SCHOOL_PANEL_HEIGHT = 16;
-            SCHOOL_PANEL_X = left + (panelWidth / 2) - (SCHOOL_PANEL_WEIGHT / 2);
+            SCHOOL_PANEL_X = centerX - (SCHOOL_PANEL_WEIGHT / 2);
             SCHOOL_PANEL_Y = top + 4;
 
             guiGraphics.blitNineSliced(TEXTURE_BUTTONS,
@@ -1052,13 +1327,27 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                     64, 0);
         }
 
-        guiGraphics.drawString(font, currentSchool.getDisplayName().getString(),
-                SCHOOL_PANEL_X + (SCHOOL_PANEL_WEIGHT - font.width(currentSchool.getDisplayName().getString())) / 2,
+        guiGraphics.drawCenteredString(font, getSchoolName(currentSchool, (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ? 9 : 16),
+                SCHOOL_PANEL_X + (SCHOOL_PANEL_WEIGHT / 2),
                 (guiType.equals(ClientConfiguration.GUItype.CLASSIC)) ?
-                        SCHOOL_PANEL_Y + (SCHOOL_PANEL_HEIGHT/2) + 10 : SCHOOL_PANEL_Y + (SCHOOL_PANEL_HEIGHT/2) - 2,
-                ((int) (spellTabContentAlpha * 255.0f) << 24) | FONT_COLOR, false);
+                        SCHOOL_PANEL_Y + (SCHOOL_PANEL_HEIGHT/2) + 10 : SCHOOL_PANEL_Y + (SCHOOL_PANEL_HEIGHT/2) - 3,
+                ((int) (spellTabContentAlpha * 255f) << 24) | FONT_COLOR);
 
-        //spell panel
+        String fullSchoolName = currentSchool.displayName().getString();
+        String displayedSchoolName = getSchoolName(currentSchool,
+                guiType.equals(ClientConfiguration.GUItype.CLASSIC) ? 9 : 16);
+        int schoolTitleX = SCHOOL_PANEL_X + (SCHOOL_PANEL_WEIGHT / 2);
+        int schoolTitleY = (guiType.equals(ClientConfiguration.GUItype.CLASSIC))
+                ? SCHOOL_PANEL_Y + (SCHOOL_PANEL_HEIGHT / 2) + 10
+                : SCHOOL_PANEL_Y + (SCHOOL_PANEL_HEIGHT / 2) - 3;
+        int schoolNameHalfWidth = font.width(displayedSchoolName) / 2;
+        if (fullSchoolName.length() > displayedSchoolName.length()
+                && mouseX >= schoolTitleX - schoolNameHalfWidth && mouseX <= schoolTitleX + schoolNameHalfWidth
+                && mouseY >= schoolTitleY - 2 && mouseY <= schoolTitleY + font.lineHeight) {
+            hoveredSchoolNameTooltip = currentSchool.displayName();
+        }
+
+        // spell panel
         final int SPELL_PANEL_X = getSpellPanelX();
         final int SPELL_PANEL_Y = getSpellPanelY();
 
@@ -1070,35 +1359,40 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 56, 32,
                 0, 48);
 
+        // spell icon and spell title
         if(currentSpell != null) {
-            if (SpellLearningHelper.isLearned(
-                    currentSpell, getMinecraft().player)) {
-                guiGraphics.blitNineSliced(TEXTURE_BUTTONS,
-                        SPELL_PANEL_X+8, SPELL_PANEL_Y+8,
-                        36, 36,
-                        1, 1,
-                        1, 1,
-                        20, 20,
-                        60, 128);
-            } else {
-                guiGraphics.blitNineSliced(TEXTURE_BUTTONS,
-                        SPELL_PANEL_X+8, SPELL_PANEL_Y+8,
-                        36, 36,
-                        1, 1,
-                        1, 1,
-                        20, 20,
-                        40, 128);
-            }
-
             guiGraphics.blit(currentSpell.getSpellIconResource(),
                     SPELL_PANEL_X+10, SPELL_PANEL_Y+10, 0, 0, 32, 32, 32, 32);
 
-            if (!learnedSchools.contains(currentSchool.getId())) {
+            if (SpellLearningHelper.isLearned(currentSpell, getMinecraft().player)) {
+                guiGraphics.blit(TEXTURE_BUTTONS,
+                        SPELL_PANEL_X+8, SPELL_PANEL_Y+8,
+                        36, 220, 36, 36);
+            } else if (SpellLearningHelper.isSpellHasLevelLearned(currentSpell, getMinecraft().player)) {
+                guiGraphics.blit(TEXTURE_BUTTONS,
+                        SPELL_PANEL_X+8, SPELL_PANEL_Y+8,
+                        72, 220, 36, 36);
+            } else {
+                guiGraphics.blit(TEXTURE_BUTTONS,
+                        SPELL_PANEL_X+8, SPELL_PANEL_Y+8,
+                        0, 220, 36, 36);
+            }
+
+            if (!isSchoolChoiceLearned(currentSchool)) {
                 Component previewOnlyText = Component.literal("\n").append(Component.translatable("ui.unraveling_spells.school.preview_only").withStyle(ChatFormatting.DARK_GRAY));
                 renderWrappedSpellTitle(guiGraphics, currentSpell.getDisplayName(getMinecraft().player).setStyle(Style.EMPTY).append(previewOnlyText));
             } else {
                 renderWrappedSpellTitle(guiGraphics, currentSpell.getDisplayName(getMinecraft().player).setStyle(Style.EMPTY));
             }
+
+            final int scaleSize = 100;
+            int maxLevel = currentSpell.getMaxLevel();
+            int learnedLevel = getCurrentSpellLearnedLevel();
+            int displayedProgress = Configuration.isStudyingByLevels() ? learnedLevel :
+                    (SpellLearningHelper.isLearned(currentSpell, getMinecraft().player) ? maxLevel : 0);
+            if (Configuration.isStudyingByLevels()) drawFillingScale(guiGraphics,
+                    SPELL_PANEL_X + 40 + ((SPELL_PANEL_WIDTH-40) / 2) - (scaleSize/2), SPELL_PANEL_Y + 35, scaleSize, 2,
+                    maxLevel, displayedProgress, maxLevel);
 
             refreshSpellTextArea();
             spellTextArea.render(guiGraphics, mouseX, mouseY);
@@ -1107,12 +1401,114 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
     }
 
+    private void renderPlayerTab(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        guiGraphics.blitNineSliced(TEXTURE_BUTTONS, left + 15, (int) (centerY - (120 / 2)),
+                70, 120,
+                10, 10,
+                10, 10,
+                56, 32,
+                0, 48);
+        InventoryScreen.renderEntityInInventoryFollowsMouse(guiGraphics, left + 15 + (70/2), centerY + 18, 30, left + 15 + ((float) 70 /2) - mouseX, centerY + 18 - 50 - mouseY, this.minecraft.player);
+        guiGraphics.drawCenteredString(font, this.minecraft.player.getDisplayName().getString(), left + 15 + (70/2), centerY + 30, FONT_COLOR);
+
+        final int textX = left + 95;
+
+        drawLine(guiGraphics, textX-5, top + 22, 190);
+
+        guiGraphics.drawString(font,
+                String.format(Component.translatable("ui.unraveling_spells.playertab.learned_spells").getString(), learnedSpells.size(), amountSpellsLearned()),
+                textX, top+22+5, FONT_COLOR);
+        drawFillingScale(guiGraphics, textX, top+44, 180, 2, amountSpellsLearned(), learnedSpells.size());
+
+        drawLine(guiGraphics, textX-5, top + 54, 190);
+
+        guiGraphics.drawString(font,
+                String.format(Component.translatable("ui.unraveling_spells.playertab.learned_schools").getString(),
+                        getLearnedEligibleSchoolCount(),
+                        isConfigPointsType() ? getMaximumAffordableSchoolCount() : getSchoolSelectionLimit()),
+                textX, top+54+5, FONT_COLOR);
+        int schoolMaximum = isConfigPointsType() ? getMaximumAffordableSchoolCount() : getSchoolSelectionLimit();
+        drawFillingScale(guiGraphics, textX, top+76, 180, 2, schoolMaximum, getLearnedEligibleSchoolCount());
+
+        drawLine(guiGraphics, textX-5, top + 86, 190);
+    }
+
+    private void drawLine(GuiGraphics guiGraphics, int posX, int posY, int sizeX) {
+        for (int i = 1; i <= sizeX/3; i++) {
+            int contentAlpha = Math.round(((float) i / (sizeX/3f)) * 255f);
+            guiGraphics.fill(posX+i-1, posY, posX+i, posY+1, (contentAlpha << 24) | 0x907b5e);
+            guiGraphics.fill(posX+sizeX-i-1, posY, posX+sizeX-i, posY+1, (contentAlpha << 24) | 0x907b5e);
+        }
+        guiGraphics.fill(posX+sizeX/3, posY, posX+sizeX-sizeX/3, posY+1, 0xff907b5e);
+    }
+
+    private void drawFillingScale(GuiGraphics guiGraphics, int posX, int posY, int sizeX, int sizeY, int totalNum, int givenNum) {
+        if (totalNum <= 0) {
+            guiGraphics.fill(posX, posY, posX+sizeX, posY+sizeY, 0xFF3a2c37);
+            return;
+        }
+        int percent = (int) ((double) givenNum / totalNum * 100);
+        int sizeScale = (int) ((double)sizeX * percent / 100);
+
+        if (percent >= 100) {
+            guiGraphics.fill(posX, posY, posX+sizeX, posY+sizeY, 0xFF997a99);
+            return;
+        }
+        guiGraphics.fill(posX, posY, posX+sizeScale, posY+sizeY, 0xFF997a99);
+        guiGraphics.fill(posX+sizeScale, posY, posX+sizeScale+(sizeX-sizeScale), posY+sizeY, 0xFF3a2c37);
+    }
+
+    private void drawFillingScale(GuiGraphics guiGraphics, int posX, int posY, int sizeX, int sizeY, int totalNum, int givenNum, int cutCount) {
+        if (totalNum <= 0) {
+            guiGraphics.fill(posX, posY, posX+sizeX, posY+sizeY, 0xFF3a2c37);
+            return;
+        }
+        int percent = (int) ((double) givenNum / totalNum * 100);
+        int sizeScale = (int) ((double)sizeX * percent / 100);
+
+        if (percent > 100) {
+            guiGraphics.fill(posX, posY, posX+sizeX, posY+sizeY, 0xFF997a99);
+        } else {
+            guiGraphics.fill(posX, posY, posX+sizeScale, posY+sizeY, 0xFF997a99);
+            guiGraphics.fill(posX+sizeScale, posY, posX+sizeScale+(sizeX-sizeScale), posY+sizeY, 0xFF3a2c37);
+        }
+
+        if (cutCount <= 1) return;
+        int cutGap = sizeX / cutCount;
+        int cutX = posX;
+        for (int i = 0; i < cutCount - 1; i++) {
+            cutX += cutGap;
+            guiGraphics.fill(cutX, posY, cutX+2, posY+sizeY, 0x80150e18);
+        }
+    }
+
+    private int amountSpellsLearned() {
+        int result = 0;
+        List<ResourceLocation> conflicts = new ArrayList<>();
+
+        for (AbstractSpell spell : allSpells) {
+            for (ResourceLocation school : learnedSchools) {
+                if (spell.getSchoolType() == SchoolRegistry.getSchool(school) && spell.isEnabled()) {
+                    result += 1;
+                }
+            }
+            /*
+            for (ResourceLocation conflict : SpellConflictManager.getConflictSpells(spell.getSpellResource())) {
+                if (conflicts.contains(conflict)) continue;
+                conflicts.add(conflict);
+            }
+             */
+        }
+        //Unraveling_spells.LOGGER.info(conflicts.toString());
+        return result;
+    }
+
     private void renderWrappedSpellTitle(GuiGraphics guiGraphics, Component title) {
         int titleX = getSpellPanelX() + 50;
         int titleY = getSpellPanelY() + 11;
         int titleWidth = SPELL_PANEL_WIDTH - 58;
         int titleBottom = getSpellPanelY() + 43;
-        int titleColor = ((int) (spellTabContentAlpha * 255.0f) << 24) | FONT_COLOR;
+        int titleColor = ((int) (spellTabContentAlpha * 255f) << 24) | FONT_COLOR;
 
         for (FormattedCharSequence line : font.split(title, titleWidth)) {
             if (titleY + font.lineHeight > titleBottom) break;
@@ -1126,27 +1522,30 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     }
 
     private boolean canLearnCurrentSpell() {
-        if (currentSpell == null || blockEntity == null
-                || spellListTransition != SpellListTransition.NONE) {
-            return false;
-        }
+        if (currentSpell == null || spellListTransition != SpellListTransition.NONE) return false;
 
         ResourceLocation spellId = currentSpell.getSpellResource();
-        if (SpellLearningHelper.isSchoolLearningDisabled(currentSpell)) {
-            return false;
-        }
+        if (SpellLearningHelper.isSchoolLearningDisabled(currentSpell)) return false;
         boolean eldritch = SpellLearningHelper.isEldritchSpell(currentSpell);
         int learningCost = getCurrentSpellLearningCost();
-        boolean hasLearningResource = eldritch
-                ? Configuration.isEldritchSchoolLearningEnabled()
-                && blockEntity.getStoredEldritchManuscriptCount() >= learningCost
-                : blockEntity.getStoredScrollCount() >= learningCost;
+        boolean hasLearningResource = eldritch ? Configuration.isEldritchSchoolLearningEnabled()
+                && getMenu().getStoredEldritchManuscriptCount() >= learningCost : getMenu().getStoredScrollCount() >= learningCost;
+        boolean canProgress = Configuration.isStudyingByLevels()
+                ? getCurrentSpellLearnedLevel() < currentSpell.getMaxLevel()
+                : !learnedSpells.contains(currentSpell.getSpellResource());
         return currentSpell.getSchoolType() != null
-                && learnedSchools.contains(currentSpell.getSchoolType().getId())
+                && isSchoolIdLearned(currentSpell.getSchoolType().getId())
                 && hasLearningResource
-                && !learnedSpells.contains(spellId)
+                && canProgress
                 && !SpellLearnedManager.isSpellDefaultLearned(spellId)
                 && !SpellConflictManager.hasConflict(spellId, learnedSpells);
+    }
+
+    private int getCurrentSpellLearnedLevel() {
+        if (currentSpell == null || getMinecraft().player == null) return 0;
+        return getMinecraft().player.getCapability(PlayerSpellProvider.PLAYER_SPELL)
+                .map(data -> data.getLearnedLevel(currentSpell.getSpellResource()))
+                .orElse(0);
     }
 
     private void learnCurrentSpell() {
@@ -1156,10 +1555,9 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         boolean eldritch = SpellLearningHelper.isEldritchSpell(currentSpell);
         int learningCost = getCurrentSpellLearningCost();
 
-        learnedSpells.add(spellId);
-        ModMessages.sendToServer(new SpellC2SPacket(new ArrayList<>(learnedSpells)));
         getMenu().tableSlotChange(spellId, eldritch, learningCost);
-        spellTextAreaSource = null;
+        particles.startSpellParticle(!Configuration.IS_STUDYING_BY_LVLS.get() ||
+                SpellLearningHelper.getSpellCurrentLevel(currentSpell, getMinecraft().player) == currentSpell.getMaxLevel() - 1);
     }
 
     private int getCurrentSpellLearningCost() {
@@ -1182,16 +1580,15 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         }
 
         int cost = getCurrentSpellLearningCost();
-        Component costText = Component.translatable(
-                "ui.unraveling_spells.tooltip.learning_cost", cost);
-        Component conflictText = Component.translatable(
-                "ui.unraveling_spells.tooltip.learning_conflict", cost).withStyle(ChatFormatting.RED);
-        ItemStack resource = SpellLearningHelper.isEldritchSpell(currentSpell)
-                ? new ItemStack(ItemRegistry.ELDRITCH_PAGE.get())
-                : new ItemStack(utsItemRegistry.SPELL_SCROLL.get());
+        Component costText = Component.translatable("ui.unraveling_spells.tooltip.learning_cost", cost);
+        Component conflictText = Component.translatable("ui.unraveling_spells.tooltip.learning_conflict").withStyle(ChatFormatting.RED);
+        Component learnedText = Component.translatable("ui.unraveling_spells.tooltip.learned").withStyle(ChatFormatting.GREEN);
+        ItemStack resource = SpellLearningHelper.isEldritchSpell(currentSpell) ? new ItemStack(ItemRegistry.ELDRITCH_PAGE.get()) : new ItemStack(utsItemRegistry.SPELL_SCROLL.get());
+
         int tooltipWidth = font.width(costText) + 28;
         int tooltipWidthConflict = font.width(conflictText) + 5;
-        int tooltipHeight = 20;
+        int tooltipWidthLearned = font.width(learnedText) + 5;
+        int tooltipHeight = 18;
         int tooltipX = Math.max(4, Math.min(mouseX + 4, width - tooltipWidth - 4));
         int tooltipY = Math.max(4, Math.min(mouseY - 8, height - tooltipHeight - 4));
 
@@ -1199,29 +1596,38 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0f, 0.0f, 500.0f);
 
-        if (!SpellConflictManager.hasConflict(currentSpell.getSpellResource(), learnedSpells)) {
+        if (learnedSpells.contains(currentSpell.getSpellResource())) {
             guiGraphics.fill(
                     tooltipX, tooltipY,
-                    tooltipX + tooltipWidth, tooltipY + tooltipHeight,
-                    0xF0100010);
-            guiGraphics.renderItem(resource, tooltipX + 3, tooltipY + 3);
-            guiGraphics.drawString(
-                    font, costText,
-                    tooltipX + 23,
-                    tooltipY + (tooltipHeight - font.lineHeight) / 2,
-                    0xFFFFFFFF,
-                    false);
-        } else {
-            guiGraphics.fill(
-                    tooltipX, tooltipY,
-                    tooltipX + tooltipWidthConflict, tooltipY + tooltipHeight,
+                    tooltipX + tooltipWidthLearned, tooltipY + tooltipHeight,
                     0xF0100010);
             guiGraphics.drawString(
-                    font, conflictText,
+                    font, learnedText,
                     tooltipX + 3,
                     tooltipY + (tooltipHeight - font.lineHeight) / 2,
                     0xFFFFFFFF,
                     false);
+        } else {
+            if (!SpellConflictManager.hasConflict(currentSpell.getSpellResource(), learnedSpells)) {
+                guiGraphics.fill(tooltipX, tooltipY,
+                        tooltipX + tooltipWidth, tooltipY + tooltipHeight,
+                        0xF0100010);
+                guiGraphics.renderItem(resource, tooltipX + 3, tooltipY + 1);
+                guiGraphics.drawString(font, costText,
+                        tooltipX + 23,
+                        tooltipY + (tooltipHeight - font.lineHeight) / 2,
+                        0xFFFFFFFF,
+                        false);
+            } else {
+                guiGraphics.fill(tooltipX, tooltipY,
+                        tooltipX + tooltipWidthConflict, tooltipY + tooltipHeight,
+                        0xF0100010);
+                guiGraphics.drawString(font, conflictText,
+                        tooltipX + 3,
+                        tooltipY + (tooltipHeight - font.lineHeight) / 2,
+                        0xFFFFFFFF,
+                        false);
+            }
         }
 
         guiGraphics.flush();
@@ -1229,11 +1635,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     }
 
     private void renderSpellLearningFill(GuiGraphics guiGraphics) {
-        if (activeLearningTab != LearningTab.SPELLS
-                || currentSpell == null
-                || learnSpellButton == null) {
-            return;
-        }
+        if (activeLearningTab != LearningTab.SPELLS || currentSpell == null || learnSpellButton == null) return;
 
         float progress = learnSpellButton.getHoldProgress();
         if (progress <= 0.0f) return;
@@ -1277,12 +1679,9 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     private void refreshSpellTextArea() {
         if (spellTextArea == null) return;
 
-        spellTextArea.setBounds(
-                getSpellInfoX(), getSpellInfoY(),
-                getSpellInfoWidth(), getSpellInfoHeight());
+        spellTextArea.setBounds(getSpellInfoX(), getSpellInfoY(), getSpellInfoWidth(), getSpellInfoHeight());
 
-        boolean showLevelChanges = activeSpellInfoTab == SpellInfoTab.CHARACTERISTICS
-                && Screen.hasShiftDown();
+        boolean showLevelChanges = activeSpellInfoTab == SpellInfoTab.CHARACTERISTICS && Screen.hasShiftDown();
         if (spellTextAreaSource == currentSpell
                 && spellTextAreaTabSource == activeSpellInfoTab
                 && spellTextAreaShiftSource == showLevelChanges) {
@@ -1353,15 +1752,10 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         if (currentSpell.getCastType() != CastType.INSTANT) {
             MutableComponent castTime = TooltipsUtils.getCastTimeComponent(
                             currentSpell.getCastType(),
-                            Utils.timeFromTicks(
-                                    currentSpell.getEffectiveCastTime(spellLevel, player),
-                                    2))
-                    .withStyle(ChatFormatting.BLUE);
+                            Utils.timeFromTicks(currentSpell.getEffectiveCastTime(spellLevel, player), 2)).withStyle(ChatFormatting.BLUE);
             if (showLevelChanges) {
-                double currentCastTime =
-                        currentSpell.getEffectiveCastTime(spellLevel, player) / 20.0;
-                double nextCastTime =
-                        currentSpell.getEffectiveCastTime(nextSpellLevel, player) / 20.0;
+                double currentCastTime = currentSpell.getEffectiveCastTime(spellLevel, player) / 20.0;
+                double nextCastTime = currentSpell.getEffectiveCastTime(nextSpellLevel, player) / 20.0;
                 castTime.append(getLevelChangeComponent(nextCastTime - currentCastTime));
             }
             appendCharacteristicLine(characteristics, castTime);
@@ -1369,25 +1763,21 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
         int manaCost = currentSpell.getManaCost(spellLevel);
         if (manaCost > 0) {
-            MutableComponent mana = TooltipsUtils.getManaCostComponent(
-                            currentSpell.getCastType(), manaCost)
-                    .withStyle(ChatFormatting.BLUE);
-            if (showLevelChanges) {
-                mana.append(getLevelChangeComponent(
-                        currentSpell.getManaCost(nextSpellLevel) - manaCost));
-            }
+            MutableComponent mana = TooltipsUtils.getManaCostComponent(currentSpell.getCastType(), manaCost).withStyle(ChatFormatting.BLUE);
+            if (showLevelChanges) mana.append(getLevelChangeComponent(currentSpell.getManaCost(nextSpellLevel) - manaCost));
             appendCharacteristicLine(characteristics, mana);
         }
 
         if (currentSpell.getSpellCooldown() > 0) {
-            int cooldown = MagicManager.getEffectiveSpellCooldown(
-                    currentSpell, player, CastSource.SPELLBOOK);
+            int cooldown = MagicManager.getEffectiveSpellCooldown(currentSpell, player, CastSource.SPELLBOOK);
             appendCharacteristicLine(characteristics,
                     Component.translatable(
                                     "tooltip.irons_spellbooks.cooldown_length_seconds",
                                     Utils.timeFromTicks(cooldown, 2))
                             .withStyle(ChatFormatting.BLUE));
         }
+
+        appendCharacteristicLine(characteristics, Component.literal("\n").append(Component.translatable("ui.unraveling_spells.characteristics.shift").withStyle(ChatFormatting.DARK_GRAY)));
 
         return characteristics;
     }
@@ -1399,9 +1789,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         characteristics.append(line);
     }
 
-    private Double getMatchingTooltipNumericValue(
-            MutableComponent currentInfo,
-            List<MutableComponent> nextUniqueInfo) {
+    private Double getMatchingTooltipNumericValue(MutableComponent currentInfo, List<MutableComponent> nextUniqueInfo) {
         if (!(currentInfo.getContents() instanceof TranslatableContents currentContents)) {
             return null;
         }
@@ -1501,15 +1889,15 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
             return false;
         }
 
-        List<AbstractSpell> targetSchoolSpells = allSpells.stream()
-                .filter(spell -> spell.getSchoolType() != null)
-                .filter(spell -> targetSpell.getSchoolType().getId()
-                        .equals(spell.getSchoolType().getId()))
-                .toList();
+        SchoolEntry targetSchool = schoolEntries.stream()
+                .filter(entry -> entry.memberSchoolIds().contains(targetSpell.getSchoolType().getId()))
+                .findFirst()
+                .orElse(new SchoolEntry(targetSpell.getSchoolType().getId(), targetSpell.getSchoolType(), null));
+        List<AbstractSpell> targetSchoolSpells = getSpellsForSchoolEntry(targetSchool);
         int targetIndex = targetSchoolSpells.indexOf(targetSpell);
         if (targetIndex < 0) return false;
 
-        currentSchool = targetSpell.getSchoolType();
+        currentSchool = targetSchool;
         currentSpell = targetSpell;
         currentSpellPage = targetIndex / SPELLS_PER_PAGE;
         pendingSchool = null;
@@ -1560,8 +1948,9 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                         16,16);
 
                 if (isMouseOver(mouseX, mouseY)) {
-                    guiGraphics.drawString(font, ""+blockEntity.getStoredScrollCount(),
-                            getX() + (getWidth() - font.width(""+blockEntity.getStoredScrollCount())) / 2, getY()+18,
+                    String count = Integer.toString(getMenu().getStoredScrollCount());
+                    guiGraphics.drawString(font, count,
+                            getX() + (getWidth() - font.width(count)) / 2, getY()+18,
                             FONT_COLOR, false);
                 }
             }
@@ -1588,8 +1977,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                             getX() + 1, getY() + 1);
 
                     if (isMouseOver(mouseX, mouseY)) {
-                        String count = Integer.toString(
-                                blockEntity.getStoredEldritchManuscriptCount());
+                        String count = Integer.toString(getMenu().getStoredEldritchManuscriptCount());
                         guiGraphics.drawString(font, count,
                                 getX() + (getWidth() - font.width(count)) / 2,
                                 getY() + 18,
@@ -1606,7 +1994,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
             nextBookmarkX += 20;
         }
 
-        BookmarkButton questionBookmark = new BookmarkButton(nextBookmarkX, top + panelHeight - 1, BookmarkButton.BookmarkType.RED) {
+        BookmarkButton questionBookmark = new BookmarkButton(nextBookmarkX, top + panelHeight - 1, BookmarkButton.BookmarkType.QUESTION) {
             @Override
             public void onPress() {
                 anims.openQuestionWindow();
@@ -1616,6 +2004,15 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         addRenderableWidget(questionBookmark);
 
         BookmarkButton schoolBookmark = new BookmarkButton(left-14, top+5, BookmarkButton.BookmarkType.BLUE) {
+            @Override
+            public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+                super.render(guiGraphics, mouseX, mouseY, ticks);
+                if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
+                        && mouseY >= getY() && mouseY < getY() + 16) {
+                    hoveredSchoolNameTooltip = getTitle();
+                }
+            }
+
             @Override
             public void onPress() {
                 learningSchoolsTab();
@@ -1628,20 +2025,79 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         };
         BookmarkButton spellBookmark = new BookmarkButton(left-14, top+22, BookmarkButton.BookmarkType.YELLOW) {
             @Override
+            public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+                super.render(guiGraphics, mouseX, mouseY, ticks);
+                if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
+                        && mouseY >= getY() && mouseY < getY() + 16) {
+                    hoveredSchoolNameTooltip = getTitle();
+                }
+            }
+
+            @Override
             public void onPress() {
-                if (!learnedSchools.isEmpty()) { learningSpellsTab(); }
+                if (getLearnedEligibleSchoolCount() > 0) { learningSpellsTab(); }
             }
 
             @Override
             public boolean isPressed() {
                 return activeLearningTab.equals(LearningTab.SPELLS);
             }
+
+            @Override
+            public boolean isActive() {
+                return getLearnedEligibleSchoolCount() > 0;
+            }
+        };
+        BookmarkButton playerBookmark = new BookmarkButton(left - 14, top + 39, BookmarkButton.BookmarkType.RED) {
+            @Override
+            public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+                super.render(guiGraphics, mouseX, mouseY, ticks);
+                if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
+                        && mouseY >= getY() && mouseY < getY() + 16) {
+                    hoveredSchoolNameTooltip = getTitle();
+                }
+            }
+
+            @Override
+            public void onPress() {
+                playerInfoTab();
+            }
+
+            @Override
+            public boolean isPressed() {
+                return activeLearningTab.equals(LearningTab.PLAYERINFO);
+            }
+
+            @Override
+            public boolean isActive() {
+                return getLearnedEligibleSchoolCount() > 0;
+            }
+        };
+
+        BookmarkButton takeBookBookmark = new BookmarkButton(left - 14, top + panelHeight - 18, BookmarkButton.BookmarkType.GRAY) {
+            @Override
+            public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+                super.render(guiGraphics, mouseX, mouseY, ticks);
+                if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
+                        && mouseY >= getY() && mouseY < getY() + 16) {
+                    hoveredSchoolNameTooltip = getTitle();
+                }
+            }
+
+            @Override
+            public void onPress() {
+                if (getMinecraft().gameMode == null || menu.isBookMenu()) return;
+                getMinecraft().gameMode.handleInventoryButtonClick(menu.containerId, MagicLecternMenu.BUTTON_TAKE_BOOK);
+            }
         };
 
         addRenderableWidget(schoolBookmark);
         addRenderableWidget(spellBookmark);
+        addRenderableWidget(playerBookmark);
+        if (!menu.isBookMenu()) addRenderableWidget(takeBookBookmark);
     }
 
+    // School details window
     private void renderSchoolDetailsWindow(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         if (schoolDetailed == null) {
             return;
@@ -1649,22 +2105,22 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
         float progress = Math.max(0.0f, Math.min(1.0f, schoolDetailsWindowProgress));
         float scale = 0.92f + 0.08f * progress;
-        int contentAlpha = Math.round(progress * 255.0f);
+        int contentAlpha = Math.round(progress * 255f);
         int windowX = getSchoolDetailsWindowX();
         int windowY = getSchoolDetailsWindowY();
-        float windowCenterX = windowX + 240 / 2.0f;
-        float windowCenterY = windowY + 136 / 2.0f;
-        List<AbstractSpell> schoolSpells = allSpells.stream()
-                .filter(spell -> spell.getSchoolType() != null)
-                .filter(spell -> schoolDetailed.getId().equals(spell.getSchoolType().getId()))
-                .toList();
+        float windowCenterX = windowX + DETAILS_WINDOW_WIDTH / 2.0f;
+        float windowCenterY = windowY + DETAILS_WINDOW_HEIGHT / 2.0f;
+        List<AbstractSpell> schoolSpells = getSpellsForSchoolEntry(schoolDetailed);
+        int visibleRows = getSchoolDetailsVisibleRows();
+        int visibleSpellCount = visibleRows * 8;
+        schoolDetailsScrollRows = Math.max(0, Math.min(schoolDetailsScrollRows,
+                getSchoolDetailsMaxScrollRows(schoolDetailed)));
         AbstractSpell hoveredSpell = null;
 
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0f, 0.0f, 400.0f);
-        guiGraphics.fill(0, 0, width, height,
-                Math.round(progress * 0xB8) << 24);
+        guiGraphics.fill(0, 0, width, height, Math.round(progress * 0xB8) << 24);
         guiGraphics.pose().popPose();
 
         guiGraphics.pose().pushPose();
@@ -1673,35 +2129,52 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         guiGraphics.pose().translate(-windowCenterX, -windowCenterY, 0.0f);
         guiGraphics.setColor(1.0f, 1.0f, 1.0f, progress);
 
+        // bg
         guiGraphics.blitNineSliced(TEXTURE_BUTTONS,
                 windowX, windowY,
-                240, 136,
+                DETAILS_WINDOW_WIDTH, DETAILS_WINDOW_HEIGHT,
                 10, 10,
                 10, 10,
                 56, 32,
                 0, 48);
 
-        Component title = Component.translatable(
-                "ui.unraveling_spells.school.spells",
-                schoolDetailed.getDisplayName());
-        guiGraphics.drawCenteredString(font, title,
-                windowX + 240 / 2,
-                windowY + 12,
+        // school icon 'n bg
+        guiGraphics.blitNineSliced(TEXTURE_BUTTONS, windowX + 10, (int) (windowCenterY - (86 / 2)),
+                56, 86,
+                10, 10,
+                10, 10,
+                56, 32,
+                0, 48);
+
+        renderSchoolIcon(guiGraphics, schoolDetailed,
+                windowX + 10 + (56/2) - 16,
+                (int) (windowCenterY - (86 / 2)) + 10);
+
+        guiGraphics.drawCenteredString(font, getSchoolName(schoolDetailed, 9),
+                windowX + 10 + (56 / 2),
+                (int) (windowCenterY + 12),
                 (contentAlpha << 24) | FONT_COLOR);
 
-        int gridY = windowY + 34;
-        for (int index = 0; index < schoolSpells.size(); index++) {
-            int row = index / 10; // SCHOOL_DETAILS_SPELLS_PER_ROW
-            int positionInRow = index % 10;
-            int spellsBeforeRow = row * 10;
-            int spellsInRow = Math.min(10, schoolSpells.size() - spellsBeforeRow);
-            int rowX = windowX + (240 - spellsInRow * 20) / 2;
+        drawLine(guiGraphics, windowX + 66 + 14, windowY + 20, 150);
+        drawLine(guiGraphics, windowX + 66 + 14, windowY + DETAILS_WINDOW_HEIGHT - 20, 150);
+
+        int gridY = windowY + 32;
+        int viewportBottom = windowY + DETAILS_WINDOW_HEIGHT - 28;
+        int firstVisibleSpell = schoolDetailsScrollRows * 8;
+        int spellsToRender = Math.min(visibleSpellCount, Math.max(0, schoolSpells.size() - firstVisibleSpell));
+
+        guiGraphics.enableScissor(windowX + 73, gridY, windowX + DETAILS_WINDOW_WIDTH - 10, viewportBottom);
+
+        for (int visibleIndex = 0; visibleIndex < spellsToRender; visibleIndex++) {
+            int index = visibleIndex + schoolDetailsScrollRows * 8;
+            final int MAX_SPELLS_ROW = 8;
+            int row = visibleIndex / MAX_SPELLS_ROW; // SPELLS PER ROW
+            int positionInRow = index % MAX_SPELLS_ROW;
+            int spellsBeforeRow = index - positionInRow;
+            int spellsInRow = Math.min(MAX_SPELLS_ROW, schoolSpells.size() - spellsBeforeRow);
+            int rowX = windowX + 62 + ((DETAILS_WINDOW_WIDTH - 66) - spellsInRow * 20) / 2;
             int spellX = rowX + positionInRow * 20;
             int spellY = gridY + row * 20;
-
-            if (spellY + 20 > windowY + 136 - 5) {
-                break;
-            }
 
             AbstractSpell spell = schoolSpells.get(index);
             boolean hovered = isScaledSchoolDetailsSpellHovered(
@@ -1715,24 +2188,37 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                     16, 16,
                     16, 16);
             if (hovered) {
-                guiGraphics.blit(TEXTURE_BUTTONS,
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                         spellX, spellY - 1,
-                        0, 148,
-                        20, 22);
+                        0, 176,
+                        20,22);
                 hoveredSpell = spell;
             } else {
-                guiGraphics.blit(TEXTURE_BUTTONS,
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                         spellX, spellY,
-                        0, 128,
-                        20, 20);
+                        0, 156,
+                        20,20);
             }
+        }
+        guiGraphics.disableScissor();
+
+        if (schoolSpells.size() > visibleSpellCount) {
+            int trackX = windowX + DETAILS_WINDOW_WIDTH - 10;
+            int trackY = gridY;
+            int trackHeight = viewportBottom - gridY;
+            guiGraphics.fill(trackX, trackY, trackX + 2, trackY + trackHeight, (contentAlpha << 24) | 0x554B53);
+            int totalRows = (schoolSpells.size() + 7) / 8;
+            int thumbHeight = Math.max(10, trackHeight * visibleRows / totalRows);
+            int maxScroll = Math.max(1, totalRows - visibleRows);
+            int thumbY = trackY + (trackHeight - thumbHeight) * schoolDetailsScrollRows / maxScroll;
+            guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbHeight, (contentAlpha << 24) | FONT_COLOR);
         }
 
         if (schoolSpells.isEmpty()) {
             guiGraphics.drawCenteredString(font,
                     Component.translatable("ui.unraveling_spells.no_spells"),
-                    windowX + 240 / 2,
-                    windowY + 136 / 2,
+                    windowX + DETAILS_WINDOW_WIDTH / 2 + 66,
+                    windowY + DETAILS_WINDOW_HEIGHT / 2,
                     (contentAlpha << 24) | FONTDISABLED_COLOR);
         }
 
@@ -1740,7 +2226,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 ? 0xFFFFFF
                 : FONTDISABLED_COLOR;
         guiGraphics.drawCenteredString(font, "×",
-                windowX + 240 - 12,
+                windowX + DETAILS_WINDOW_WIDTH - 12,
                 windowY + 9,
                 (contentAlpha << 24) | closeColor);
 
@@ -1751,12 +2237,97 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         if (hoveredSpell != null && progress >= 0.99f && !schoolDetailsWindowClosing) {
             guiGraphics.pose().pushPose();
             guiGraphics.pose().translate(0.0f, 0.0f, 1000.0f);
-            guiGraphics.renderTooltip(font,
-                    getSchoolDetailsSpellTooltip(hoveredSpell),
-                    mouseX, mouseY);
+            guiGraphics.renderTooltip(font, getSchoolDetailsSpellTooltip(hoveredSpell), mouseX, mouseY);
             guiGraphics.flush();
             guiGraphics.pose().popPose();
+        } else if (progress >= 0.99f && !schoolDetailsWindowClosing
+                && isScaledSchoolDetailsTitleHovered(mouseX, mouseY, scale, windowCenterX, windowCenterY)
+                && schoolDetailed.displayName().getString().length() > getSchoolName(schoolDetailed, 9).length()) {
+            guiGraphics.renderTooltip(font, schoolDetailed.displayName(), mouseX, mouseY);
         }
+    }
+
+    private int getSchoolDetailsVisibleRows() {
+        return Math.max(1, (DETAILS_WINDOW_HEIGHT - 20 - 34) / 20);
+    }
+
+    private int getSchoolDetailsVisibleSpellCount() {
+        return getSchoolDetailsVisibleRows() * 8;
+    }
+
+    private int getSchoolDetailsMaxScrollRows(SchoolEntry entry) {
+        if (entry == null) return 0;
+        int totalRows = (getSpellsForSchoolEntry(entry).size() + 7) / 8;
+        return Math.max(0, totalRows - getSchoolDetailsVisibleRows());
+    }
+
+    private boolean isInsideSchoolDetailsSpellViewport(double mouseX, double mouseY) {
+        int windowX = getSchoolDetailsWindowX();
+        int windowY = getSchoolDetailsWindowY();
+        return mouseX >= windowX + 76 && mouseX < windowX + DETAILS_WINDOW_WIDTH - 10
+                && mouseY >= windowY + 34 && mouseY < windowY + DETAILS_WINDOW_HEIGHT - 20;
+    }
+
+    private float getSchoolDetailsScale() {
+        float progress = Math.max(0.0f, Math.min(1.0f, schoolDetailsWindowProgress));
+        return 0.92f + 0.08f * progress;
+    }
+
+    private double toSchoolDetailsLogicalY(double screenY) {
+        float windowCenterY = getSchoolDetailsWindowY() + DETAILS_WINDOW_HEIGHT / 2.0f;
+        return windowCenterY + (screenY - windowCenterY) / getSchoolDetailsScale();
+    }
+
+    private double toSchoolDetailsLogicalX(double screenX) {
+        float windowCenterX = getSchoolDetailsWindowX() + DETAILS_WINDOW_WIDTH / 2.0f;
+        return windowCenterX + (screenX - windowCenterX) / getSchoolDetailsScale();
+    }
+
+    private int getSchoolDetailsScrollbarTrackY() {
+        return getSchoolDetailsWindowY() + 34;
+    }
+
+    private int getSchoolDetailsScrollbarTrackHeight() {
+        return getSchoolDetailsWindowY() + DETAILS_WINDOW_HEIGHT - 20 - getSchoolDetailsScrollbarTrackY();
+    }
+
+    private int getSchoolDetailsScrollbarThumbHeight() {
+        int totalRows = getSpellsForSchoolEntry(schoolDetailed).size() / 8
+                + (getSpellsForSchoolEntry(schoolDetailed).size() % 8 == 0 ? 0 : 1);
+        int trackHeight = getSchoolDetailsScrollbarTrackHeight();
+        return Math.max(10, trackHeight * getSchoolDetailsVisibleRows() / Math.max(1, totalRows));
+    }
+
+    private boolean isInsideSchoolDetailsScrollbar(double mouseX, double mouseY) {
+        double logicalX = toSchoolDetailsLogicalX(mouseX);
+        double logicalY = toSchoolDetailsLogicalY(mouseY);
+        int trackX = getSchoolDetailsWindowX() + DETAILS_WINDOW_WIDTH - 8;
+        int trackY = getSchoolDetailsScrollbarTrackY();
+        int trackHeight = getSchoolDetailsScrollbarTrackHeight();
+        return logicalX >= trackX - 5 && logicalX <= trackX + 7
+                && logicalY >= trackY && logicalY < trackY + trackHeight;
+    }
+
+    private void updateSchoolDetailsScrollFromMouse(double mouseY) {
+        int maxScroll = getSchoolDetailsMaxScrollRows(schoolDetailed);
+        int trackY = getSchoolDetailsScrollbarTrackY();
+        int trackHeight = getSchoolDetailsScrollbarTrackHeight();
+        int thumbHeight = getSchoolDetailsScrollbarThumbHeight();
+        double logicalY = toSchoolDetailsLogicalY(mouseY);
+        double scrollRange = Math.max(1, trackHeight - thumbHeight);
+        double progress = (logicalY - trackY - thumbHeight / 2.0) / scrollRange;
+        schoolDetailsScrollRows = Math.max(0, Math.min(maxScroll,
+                (int) Math.round(progress * maxScroll)));
+    }
+
+    private boolean isScaledSchoolDetailsTitleHovered(double mouseX, double mouseY, float scale, float centerX, float centerY) {
+        int windowX = getSchoolDetailsWindowX() + 10;
+        int windowY = getSchoolDetailsWindowY() + (DETAILS_WINDOW_HEIGHT - 86) / 2 + 56;
+        float renderedX = centerX + (windowX - centerX) * scale;
+        float renderedY = centerY + (windowY - centerY) * scale;
+        float renderedWidth = 56 * scale;
+        return mouseX >= renderedX && mouseX <= renderedX + renderedWidth
+                && mouseY >= renderedY && mouseY <= renderedY + 16 * scale;
     }
 
     private List<FormattedCharSequence> getSchoolDetailsSpellTooltip(AbstractSpell spell) {
@@ -1816,12 +2387,12 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     private boolean isInsideSchoolDetailsWindow(double mouseX, double mouseY) {
         int windowX = getSchoolDetailsWindowX();
         int windowY = getSchoolDetailsWindowY();
-        return mouseX >= windowX && mouseX < windowX + 240
-                && mouseY >= windowY && mouseY < windowY + 136;
+        return mouseX >= windowX && mouseX < windowX + DETAILS_WINDOW_WIDTH
+                && mouseY >= windowY && mouseY < windowY + DETAILS_WINDOW_HEIGHT;
     }
 
     private boolean isSchoolDetailsCloseButtonHovered(double mouseX, double mouseY) {
-        int closeX = getSchoolDetailsWindowX() + 240 - 19;
+        int closeX = getSchoolDetailsWindowX() + DETAILS_WINDOW_WIDTH - 19;
         int closeY = getSchoolDetailsWindowY() + 5;
         return mouseX >= closeX && mouseX < closeX + 14
                 && mouseY >= closeY && mouseY < closeY + 14;
@@ -1929,6 +2500,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         isSyncingCommonConfig = true;
         isSyncingSchools = true;
         isSyncingSpells = true;
+        isSyncingSchoolGroups = true;
         syncedSchoolIds.clear();
         syncedSpellIds.clear();
         ModMessages.sendToServer(new RequestSyncPacket());
@@ -1949,13 +2521,12 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         learnedSchools.addAll(syncedSchoolIds);
         learnedSchools.removeIf(Configuration::isSchoolLearningDisabled);
         selectedSchools.clear();
+        points = 0;
 
         learnedSpells.clear();
         learnedSpells.addAll(syncedSpellIds);
 
-        int requiredSchoolCount = getRequiredSchoolCount();
-        if (learnedSchools.isEmpty() || (!isConfigXPType() && (requiredSchoolCount == 0
-                || learnedSchools.size() < requiredSchoolCount))) {
+        if (getLearnedEligibleSchoolCount() == 0) {
             learningSchoolsTab();
         } else {
             learningSpellsTab();
@@ -1964,6 +2535,11 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
     public void SyncSchools() {
         isSyncingSchools = false;
+    }
+
+    public void SyncSchoolGroups() {
+        isSyncingSchoolGroups = false;
+        onSyncComplete();
     }
 
     public void SyncCommonConfig() {
@@ -1987,7 +2563,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     }
 
     public void onSyncComplete() {
-        if (isSyncingCommonConfig || isSyncingSchools || isSyncingSpells) {
+        if (isSyncingCommonConfig || isSyncingSchools || isSyncingSpells || isSyncingSchoolGroups) {
             return;
         }
 

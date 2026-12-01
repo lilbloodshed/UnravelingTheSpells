@@ -9,15 +9,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.holy.unraveling_spells.Unraveling_spells;
 import org.holy.unraveling_spells.capability.PlayerSchoolProvider;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 
 import java.util.List;
 
 public record SchoolS2CPacket(List<ResourceLocation> schools) implements CustomPacketPayload {
-    public static final Type<SchoolS2CPacket> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "school_s2c"));
-    public static final StreamCodec<ByteBuf, SchoolS2CPacket> STREAM_CODEC =
-            PacketCodecs.RESOURCE_LOCATION_LIST.map(SchoolS2CPacket::new, SchoolS2CPacket::schools);
+    public static final Type<SchoolS2CPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "school_s2c"));
+    public static final StreamCodec<ByteBuf, SchoolS2CPacket> STREAM_CODEC = PacketCodecs.RESOURCE_LOCATION_LIST.map(SchoolS2CPacket::new, SchoolS2CPacket::schools);
 
     public SchoolS2CPacket {
         schools = List.copyOf(schools);

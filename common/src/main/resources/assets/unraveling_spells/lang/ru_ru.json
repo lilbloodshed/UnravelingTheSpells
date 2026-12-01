@@ -1,5 +1,5 @@
 {
-  "itemGroup.unraveling_spells.material_tab": "ISS: Unraveling Spells",
+  "itemGroup.unraveling_spells.material_tab": "Unraveling the Spells",
 
   "block.unraveling_spells.magic_lectern": "Магическая кафедра",
   "block.unraveling_spells.shriving_forge": "Очищающая кузница",
@@ -7,10 +7,10 @@
   "ui.unraveling_spells.school_choose": "Выберите Школы магии для изучения",
   "ui.unraveling_spells.school_choose2": "Осталось:",
   "ui.unraveling_spells.no_spells": "Заклинания не найдены",
-  "ui.unraveling_spells.magic_lectern.scroll_storage": "Свитки заклинаний: %s/%s",
+  "ui.unraveling_spells.magic_lectern.scroll_storage": "Зашифрованные свитки: %s/%s",
   "ui.unraveling_spells.magic_lectern.eldritch_storage": "Древние манускрипты: %s/%s",
   "ui.unraveling_spells.question.title": "Важная информация",
-  "ui.unraveling_spells.question.text": "Как начать изучать магию? Сначала вам нужно выбрать школу, в которой вы хотите учиться. Но будьте осторожны! Выбрав школу, вы не сможете изменить ее, не потеряв при этом свои ресурсы. Чтобы сменить школу, вы можете найти Свиток Забвения в подземельях, который может отменить выбор школы, но также стереть ваши выученные заклинания.\nКак начать изучать заклинания? Самое важное для изучения заклинаний - это свитки заклинаний, которые также можно найти в подземельях или приобрести у торговцев. Чтобы начать использовать, возьмите их в руку и положите на Магическую кафедру. Чтобы убрать их с кафедры, удерживайте нажатой клавишу SHIFT и нажмите ПКМ.\nМногие действия в интерфейсе кафедры можно выполнить быстрее или объяснить более подробно, удерживая нажатой клавишу SHIFT",
+  "ui.unraveling_spells.question.text": "Как начать изучать магию? Сначала вам нужно выбрать школу, в которой вы хотите учиться. Но будьте осторожны! Выбрав школу, вы не сможете изменить ее, не потеряв при этом свои ресурсы. Чтобы сменить школу, вы можете найти Зашифрованный свиток в подземельях, который может отменить выбор школы, но также стереть ваши выученные заклинания.\nКак начать изучать заклинания? Самое важное для изучения заклинаний - это свитки заклинаний, которые также можно найти в подземельях или приобрести у торговцев. Чтобы начать использовать, возьмите их в руку и положите на Магическую кафедру. Чтобы убрать их с кафедры, удерживайте нажатой клавишу SHIFT и нажмите ПКМ.\nМногие действия в интерфейсе кафедры можно выполнить быстрее или объяснить более подробно, удерживая нажатой клавишу SHIFT",
 
   "ui.unraveling_spells.button.done": "Готово",
   "ui.unraveling_spells.button.hold": "Удерживайте для изучения",
@@ -34,14 +34,28 @@
   "ui.unraveling_spells.tooltip.info": "Информация",
   "ui.unraveling_spells.tooltip.conflicts": "Конфликты",
   "ui.unraveling_spells.tooltip.learning_cost": "Стоимость: %s",
+  "ui.unraveling_spells.tooltip.learning_conflict": "Конфликт!",
+  "ui.unraveling_spells.tooltip.player_tab": "Игрок",
+  "ui.unraveling_spells.tooltip.school_tab": "Школы",
+  "ui.unraveling_spells.tooltip.spell_tab": "Заклинания",
+  "ui.unraveling_spells.tooltip.return_book": "Вернуть книгу",
+
+  "ui.unraveling_spells.characteristics.shift": "(Hold SHIFT to get more info)",
+
+  "ui.unraveling_spells.playertab.learned_spells": "Выученных заклинаний: %s/%s",
+  "ui.unraveling_spells.playertab.learned_schools": "Выученных школ: %s/%s",
 
   "spell.unraveling_spells.cast_type.none": "None",
   "spell.unraveling_spells.cast_type.instant": "Мгновенный",
   "spell.unraveling_spells.cast_type.long": "Длинный",
   "spell.unraveling_spells.cast_type.continuous": "Продолжительный",
 
-  "item.unraveling_spells.spell_scroll": "Свиток заклинаний",
+  "item.unraveling_spells.spell_scroll": "Зашифрованный свиток",
   "item.unraveling_spells.oblivion_scroll": "Свиток забвения",
+  "item.unraveling_spells.revealing_book": "Раскрывающая книга",
+  "item.unraveling_spells.revealing_book.fullness": "%s/%s",
+
+  "item.unraveling_spells.revealing_book.description": "В этой книге вы можете изучить магию\nРаботает как мешок для предметов",
 
   "item.unraveling_spells.spell_scroll.description": "Содержит древние знания",
   "item.unraveling_spells.spell_scroll.description2": "Даёт возможность изучать заклинания",
@@ -51,7 +65,7 @@
   "item.unraveling_spells.oblivion_scroll.confirm": "Вы уверены что хотите стереть ваши изученные школы и заклинания? Для подтверждения используйте свиток с зажатой кнопкой SHIFT!",
   "item.unraveling_spells.eldritch_manuscript.magic_lectern": "Можно использовать в Магической кафедре для изучения Древних заклинаний",
 
-  "jei.unraveling_spells.magic_lectern.description": "Основное рабочее место для обучения. Используйте его, чтобы выбирать магические школы и изучать заклинания с помощью свитков заклинаний",
-  "jei.unraveling_spells.spell_scroll.description": "Древнее знание, содержащееся в свитке. Используя его в Магической кафедре, вы сможете получить 1 изученное заклинание. Его можно найти в сундуках подземелий, а также приобрести у магов-торговцев",
-  "jei.unraveling_spells.oblivion_scroll.description": "С редким шансом его можно найти в сундуках подземелий и у торговцев магами. Возможность забыть свои знания об изученных школах и заклинаниях"
+  "jei.unraveling_spells.magic_lectern.description": "Основное рабочее место для обучения. Используйте его, чтобы выбирать магические школы и изучать заклинания с помощью Зашифрованных свитков",
+  "jei.unraveling_spells.spell_scroll.description": "Древнее знание, содержащееся в свитке. Используя его в Магической кафедре, вы сможете получить 1 изученное заклинание. Можно найти в сундуках подземелий",
+  "jei.unraveling_spells.oblivion_scroll.description": "С редким шансом его можно найти в сундуках подземелий. Возможность забыть свои знания об изученных школах и заклинаниях"
 }

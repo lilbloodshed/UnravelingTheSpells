@@ -15,10 +15,7 @@ import org.holy.unraveling_spells.capability.spell.PlayerSpell;
 import org.jetbrains.annotations.Nullable;
 
 public class PlayerSpellProvider {
-    private static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
-            DeferredRegister.create(
-                    NeoForgeRegistries.Keys.ATTACHMENT_TYPES,
-                    Unraveling_spells.MODID);
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Unraveling_spells.MODID);
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<PlayerSpell>> PLAYER_SPELL =
             ATTACHMENT_TYPES.register("properties_spell", () ->
@@ -43,13 +40,9 @@ public class PlayerSpellProvider {
         return player.getData(PLAYER_SPELL);
     }
 
-    private static final class SpellSerializer
-            implements IAttachmentSerializer<CompoundTag, PlayerSpell> {
+    private static final class SpellSerializer implements IAttachmentSerializer<CompoundTag, PlayerSpell> {
         @Override
-        public PlayerSpell read(
-                IAttachmentHolder holder,
-                CompoundTag tag,
-                HolderLookup.Provider registries) {
+        public PlayerSpell read(IAttachmentHolder holder, CompoundTag tag, HolderLookup.Provider registries) {
             PlayerSpell spells = new PlayerSpell();
             spells.loadNBTData(tag);
             return spells;

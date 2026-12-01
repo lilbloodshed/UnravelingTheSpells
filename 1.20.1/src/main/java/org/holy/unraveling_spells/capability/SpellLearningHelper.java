@@ -26,35 +26,21 @@ import org.holy.unraveling_spells.config.SpellLearnedManager;
 import org.jetbrains.annotations.Nullable;
 
 public final class SpellLearningHelper {
-    public static final Style OBFUSCATED_STYLE = Style.EMPTY
-            .withObfuscated(true)
-            .withFont(ResourceLocation.withDefaultNamespace("alt"));
+    public static final Style OBFUSCATED_STYLE = Style.EMPTY.withObfuscated(true).withFont(ResourceLocation.withDefaultNamespace("alt"));
 
     public static boolean isLearned(AbstractSpell spell, @Nullable Player player) {
-        if (spell == null) {
-            return false;
-        }
-
-        if (isSchoolLearningDisabled(spell)) {
-            return true;
-        }
-
-        if (!usesCustomLearning(spell)) {
-            return isIronSpellLearned(spell, player);
-        }
-
-        if (SpellLearnedManager.isSpellDefaultLearned(spell.getSpellResource())) {
-            return true;
-        }
-
-        if (player == null) {
-            return true;
-        }
+        if (spell == null) return false;
+        if (isSchoolLearningDisabled(spell)) return true;
+        if (!usesCustomLearning(spell)) return isIronSpellLearned(spell, player);
+        if (SpellLearnedManager.isSpellDefaultLearned(spell.getSpellResource())) return true;
+        if (player == null) return true;
 
         LazyOptional<PlayerSpell> cap = player.getCapability(PlayerSpellProvider.PLAYER_SPELL);
         if (cap.isPresent()) {
             PlayerSpell spellData = cap.orElse(null);
-            return spellData != null && spellData.isLearned(spell.getSpellResource());
+            if (spellData == null) return false;
+
+            return Configuration.isStudyingByLevels() ? spellData.getLearnedLevel(spell.getSpellResource()) >= spell.getMaxLevel() : spellData.isLearned(spell.getSpellResource());
         }
 
         if (player.level().isClientSide) {
@@ -64,9 +50,46 @@ public final class SpellLearningHelper {
         return MagicData.getPlayerMagicData(player).getSyncedData().isSpellLearned(spell);
     }
 
+    public static boolean isLearnedAtLevel(AbstractSpell spell, int level, @Nullable Player player) {
+        if (spell == null || player == null) return false;
+        if (isSchoolLearningDisabled(spell)) return true;
+        if (SpellLearnedManager.isSpellDefaultLearned(spell.getSpellResource())) return true;
+
+        return player.getCapability(PlayerSpellProvider.PLAYER_SPELL)
+                .map(data -> data.isLearnedAtLevel(spell.getSpellResource(), level))
+                .orElse(false);
+    }
+
+    public static boolean isSpellHasLevelLearned(AbstractSpell spell, @Nullable Player player) {
+        if (spell == null) return false;
+        if (player == null) return true;
+
+        LazyOptional<PlayerSpell> cap = player.getCapability(PlayerSpellProvider.PLAYER_SPELL);
+        if (cap.isPresent()) {
+            PlayerSpell spellData = cap.orElse(null);
+            return spellData != null && spellData.getLearnedLevel(spell.getSpellResource()) >= 1;
+        }
+
+        return false;
+    }
+
+    public static int getSpellCurrentLevel(AbstractSpell spell, @Nullable Player player) {
+        if (spell == null) return 0;
+        if (player == null) return 0;
+
+        LazyOptional<PlayerSpell> cap = player.getCapability(PlayerSpellProvider.PLAYER_SPELL);
+        if (cap.isPresent()) {
+            PlayerSpell spellData = cap.orElse(null);
+            if (spellData == null) return 0;
+            return spellData.getLearnedLevel(spell.getSpellResource());
+        }
+
+        return 0;
+    }
+
     public static boolean shouldObfuscate(AbstractSpell spell, @Nullable Player player) {
         if (FMLEnvironment.dist == Dist.CLIENT && ClientConfiguration.SHOW_SPELLS_NAME.get()) return false;
-        return !isLearned(spell, player);
+        return !isLearned(spell, player) && !isSpellHasLevelLearned(spell, player);
     }
 
     public static boolean isEldritchSpell(AbstractSpell spell) {
@@ -74,15 +97,13 @@ public final class SpellLearningHelper {
     }
 
     public static boolean usesCustomLearning(AbstractSpell spell) {
-        return spell != null
-                && (isSchoolLearningDisabled(spell)
+        return spell != null && (isSchoolLearningDisabled(spell)
                 || !isEldritchSpell(spell)
                 || Configuration.isEldritchSchoolLearningEnabled());
     }
 
     public static boolean isSchoolLearningDisabled(AbstractSpell spell) {
-        return spell != null
-                && spell.getSchoolType() != null
+        return spell != null && spell.getSchoolType() != null
                 && Configuration.isSchoolLearningDisabled(spell.getSchoolType().getId());
     }
 
@@ -92,16 +113,11 @@ public final class SpellLearningHelper {
     }
 
     public static CastResult unlearnedCastFailure() {
-        return new CastResult(
-                CastResult.Type.FAILURE,
-                Component.translatable("ui.irons_spellbooks.cast_error_unlearned").withStyle(ChatFormatting.RED)
-        );
+        return new CastResult(CastResult.Type.FAILURE, Component.translatable("ui.irons_spellbooks.cast_error_unlearned").withStyle(ChatFormatting.RED));
     }
 
     private static boolean isIronSpellLearned(AbstractSpell spell, @Nullable Player player) {
-        if (player == null) {
-            return false;
-        }
+        if (player == null) return false;
 
         if (player.level().isClientSide) {
             return ClientMagicData.getSyncedSpellData(player).isSpellLearned(spell);

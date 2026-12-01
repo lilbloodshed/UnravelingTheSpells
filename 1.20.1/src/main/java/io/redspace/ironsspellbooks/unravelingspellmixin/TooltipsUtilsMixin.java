@@ -31,15 +31,8 @@ public abstract class TooltipsUtilsMixin {
         }
 
         List<FormattedCharSequence> tooltip = new ArrayList<>();
-        tooltip.add(FormattedCharSequence.forward(
-                Component.translatable(spell.getComponentId()).getString(),
-                SpellLearningHelper.OBFUSCATED_STYLE.withUnderlined(true)
-        ));
-        tooltip.addAll(font.split(
-                Component.translatable(String.format("%s.guide", spell.getComponentId()))
-                        .withStyle(SpellLearningHelper.OBFUSCATED_STYLE),
-                180
-        ));
+        tooltip.add(FormattedCharSequence.forward(Component.translatable(spell.getComponentId()).getString(), SpellLearningHelper.OBFUSCATED_STYLE.withUnderlined(true)));
+        tooltip.addAll(font.split(Component.translatable(String.format("%s.guide", spell.getComponentId())).withStyle(SpellLearningHelper.OBFUSCATED_STYLE), 180));
         cir.setReturnValue(tooltip);
     }
 

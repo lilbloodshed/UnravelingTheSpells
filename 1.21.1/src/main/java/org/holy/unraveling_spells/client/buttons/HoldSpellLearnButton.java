@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.sounds.SoundManager;
 import org.holy.unraveling_spells.Unraveling_spells;
 
 public abstract class HoldSpellLearnButton extends MiniButtons {
@@ -47,6 +48,9 @@ public abstract class HoldSpellLearnButton extends MiniButtons {
         updateHolding();
         super.renderWidget(guiGraphics, mouseX, mouseY, ticks);
     }
+
+    @Override
+    public void playDownSound(SoundManager soundManager) { }
 
     public float getHoldProgress() {
         return holdProgress;

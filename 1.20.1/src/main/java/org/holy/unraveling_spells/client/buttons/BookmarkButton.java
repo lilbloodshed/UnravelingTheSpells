@@ -4,7 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import org.holy.unraveling_spells.client.MagicLecternScreen;
+import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScreen;
 
 public class BookmarkButton extends Button {
     private BookmarkType type;
@@ -36,7 +36,7 @@ public class BookmarkButton extends Button {
                         130, 80,
                         18, 28);
             }
-        } else if (type == BookmarkType.RED) {
+        } else if (type == BookmarkType.QUESTION) {
             if (!isMouseOver(mouseX, mouseY)) {
                 guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                         getX(), getY(),
@@ -49,6 +49,13 @@ public class BookmarkButton extends Button {
                         16, 22);
             }
         } else if (type == BookmarkType.BLUE) {
+            if (!isActive()) {
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                        getX(), getY(),
+                        144, 160,
+                        16, 16);
+                return;
+            }
             if (!isPressed()) {
                 if (!isMouseOver(mouseX, mouseY)) {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
@@ -68,6 +75,13 @@ public class BookmarkButton extends Button {
                         16, 16);
             }
         } else if (type == BookmarkType.YELLOW) {
+            if (!isActive()) {
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                        getX(), getY(),
+                        160, 160,
+                        16, 16);
+                return;
+            }
             if (!isPressed()) {
                 if (!isMouseOver(mouseX, mouseY)) {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
@@ -84,6 +98,44 @@ public class BookmarkButton extends Button {
                 guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                         getX(), getY(),
                         160, 144,
+                        16, 16);
+            }
+        } else if (type == BookmarkType.RED) {
+            if (!isActive()) {
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                        getX(), getY(),
+                        176, 160,
+                        16, 16);
+                return;
+            }
+            if (!isPressed()) {
+                if (!isMouseOver(mouseX, mouseY)) {
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            176, 112,
+                            16, 16);
+                } else {
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            176, 128,
+                            16, 16);
+                }
+            } else {
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                        getX(), getY(),
+                        176, 144,
+                        16, 16);
+            }
+        } else if (type == BookmarkType.GRAY) {
+            if (isMouseOver(mouseX, mouseY)) {
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                        getX(), getY(),
+                        192, 128,
+                        16, 16);
+            } else {
+                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                        getX(), getY(),
+                        192, 112,
                         16, 16);
             }
         }
@@ -116,10 +168,32 @@ public class BookmarkButton extends Button {
                 && mouseY >= getY() && mouseY < getY() + getHeight();
     }
 
+    public Component getTitle() {
+        switch (type) {
+            case RED -> {
+                return Component.translatable("ui.unraveling_spells.tooltip.player_tab");
+            }
+            case BLUE -> {
+                return Component.translatable("ui.unraveling_spells.tooltip.school_tab");
+            }
+            case YELLOW -> {
+                return Component.translatable("ui.unraveling_spells.tooltip.spell_tab");
+            }
+            case GRAY -> {
+                return Component.translatable("ui.unraveling_spells.tooltip.return_book");
+            }
+            default -> {
+                return Component.empty();
+            }
+        }
+    }
+
     public enum BookmarkType {
         SCROLLS,
-        RED,
+        QUESTION,
         BLUE,
-        YELLOW
+        YELLOW,
+        RED,
+        GRAY
     }
 }

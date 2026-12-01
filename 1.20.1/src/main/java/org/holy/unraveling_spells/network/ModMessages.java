@@ -10,6 +10,7 @@ import org.holy.unraveling_spells.Unraveling_spells;
 import org.holy.unraveling_spells.network.packet.*;
 
 public class ModMessages {
+    private static final String PROTOCOL_VERSION = "1.3";
     private static SimpleChannel INSTANCE;
     private static int packetId = 0;
     private static int id() {
@@ -19,9 +20,9 @@ public class ModMessages {
     public static void register() {
         SimpleChannel net = NetworkRegistry.ChannelBuilder
                 .named(ResourceLocation.fromNamespaceAndPath(Unraveling_spells.MODID, "messages"))
-                .networkProtocolVersion(() -> "1.0")
-                .clientAcceptedVersions(s -> true)
-                .serverAcceptedVersions(s -> true)
+                .networkProtocolVersion(() -> PROTOCOL_VERSION)
+                .clientAcceptedVersions(PROTOCOL_VERSION::equals)
+                .serverAcceptedVersions(PROTOCOL_VERSION::equals)
                 .simpleChannel();
 
         INSTANCE = net;
@@ -72,6 +73,19 @@ public class ModMessages {
                 .decoder(SetTotalPlayerXPPacket::new)
                 .encoder(SetTotalPlayerXPPacket::encode)
                 .consumerMainThread(SetTotalPlayerXPPacket::handle)
+                .add();
+
+        net.messageBuilder(SyncRevealingBookPacket.class, id(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(SyncRevealingBookPacket::decode)
+                .encoder(SyncRevealingBookPacket::encode)
+                .consumerMainThread(SyncRevealingBookPacket::handle)
+                .add();
+
+        // Keep new packets at the end so IDs of existing packets remain stable.
+        net.messageBuilder(SchoolGroupsS2CPacket.class, id(), NetworkDirection.PLAY_TO_CLIENT)
+                .decoder(SchoolGroupsS2CPacket::new)
+                .encoder(SchoolGroupsS2CPacket::toBytes)
+                .consumerMainThread(SchoolGroupsS2CPacket::handle)
                 .add();
     }
 

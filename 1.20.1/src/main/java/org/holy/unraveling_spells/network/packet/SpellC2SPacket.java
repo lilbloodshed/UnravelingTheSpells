@@ -8,6 +8,7 @@ import org.holy.unraveling_spells.capability.PlayerSpellProvider;
 import org.holy.unraveling_spells.network.ModMessages;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -39,15 +40,10 @@ public class SpellC2SPacket {
         NetworkEvent.Context context = supplier.get();
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
+            if (player == null) return;
 
-            if (player != null) {
-                player.getCapability(PlayerSpellProvider.PLAYER_SPELL).ifPresent(schoolData -> {
-                    schoolData.getSpells().clear();
-                    schoolData.getSpells().addAll(spells);
-                    // Подтверждаем состояние только тому игроку, которому оно принадлежит.
-                    ModMessages.sendToPlayer(new SpellS2CPacket(spells), player);
-                });
-            }
+            player.getCapability(PlayerSpellProvider.PLAYER_SPELL).ifPresent(cap ->
+                    ModMessages.sendToPlayer(new SpellS2CPacket(new LinkedHashMap<>(cap.getLearnedLevels())), player));
         });
         return true;
     }

@@ -34,26 +34,18 @@ public final class SpellConflictManager {
         try (FileReader reader = new FileReader(configFile)) {
             Gson gson = new Gson();
             JsonObject json = gson.fromJson(reader, JsonObject.class);
-            JsonObject spells = json != null && json.has("spells") && json.get("spells").isJsonObject()
-                    ? json.getAsJsonObject("spells")
-                    : new JsonObject();
+            JsonObject spells = json != null && json.has("spells") && json.get("spells").isJsonObject() ? json.getAsJsonObject("spells") : new JsonObject();
 
             for (Map.Entry<String, JsonElement> entry : spells.entrySet()) {
                 ResourceLocation mainSpell = parseSpellId(entry.getKey());
-                if (mainSpell == null || !entry.getValue().isJsonArray()) {
-                    continue;
-                }
+                if (mainSpell == null || !entry.getValue().isJsonArray()) continue;
 
                 Set<ResourceLocation> conflicts = new LinkedHashSet<>();
                 for (JsonElement conflict : entry.getValue().getAsJsonArray()) {
-                    if (!conflict.isJsonPrimitive() || !conflict.getAsJsonPrimitive().isString()) {
-                        continue;
-                    }
+                    if (!conflict.isJsonPrimitive() || !conflict.getAsJsonPrimitive().isString()) continue;
 
                     ResourceLocation conflictSpell = parseSpellId(conflict.getAsString());
-                    if (conflictSpell != null) {
-                        conflicts.add(conflictSpell);
-                    }
+                    if (conflictSpell != null) conflicts.add(conflictSpell);
                 }
 
                 conflictMap.put(mainSpell, conflicts);
@@ -127,16 +119,12 @@ public final class SpellConflictManager {
 
         if (directConflicts != null) {
             for (ResourceLocation conflict : directConflicts) {
-                if (playerSpells.contains(conflict)) {
-                    return true;
-                }
+                if (playerSpells.contains(conflict)) return true;
             }
         }
 
         for (Map.Entry<ResourceLocation, Set<ResourceLocation>> entry : conflictMap.entrySet()) {
-            if (entry.getValue().contains(spell) && playerSpells.contains(entry.getKey())) {
-                return true;
-            }
+            if (entry.getValue().contains(spell) && playerSpells.contains(entry.getKey())) return true;
         }
 
         return false;
@@ -146,9 +134,7 @@ public final class SpellConflictManager {
         Set<ResourceLocation> conflicts = new LinkedHashSet<>();
         Set<ResourceLocation> directConflicts = conflictMap.get(spell);
 
-        if (directConflicts != null) {
-            conflicts.addAll(directConflicts);
-        }
+        if (directConflicts != null) conflicts.addAll(directConflicts);
 
         for (Map.Entry<ResourceLocation, Set<ResourceLocation>> entry : conflictMap.entrySet()) {
             if (entry.getValue().contains(spell)) {

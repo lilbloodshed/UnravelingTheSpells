@@ -62,9 +62,9 @@ public abstract class HoldConfirmButton extends ClassicButton {
     }
 
     @Override
-    protected AnimationCompat.TextEffect getTitleEffect() {
+    protected AnimationCompat.AnimEffect getTitleEffect() {
         if (!holding) return null;
-        return AnimationCompat.TextEffect.shake(0.4f + holdProgress * 0.8f,
+        return AnimationCompat.AnimEffect.shake(0.4f + holdProgress * 0.8f,
                 1.0f + holdProgress * 2.0f);
     }
 

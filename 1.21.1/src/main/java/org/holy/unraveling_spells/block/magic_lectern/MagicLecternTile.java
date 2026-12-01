@@ -25,13 +25,10 @@ import org.holy.unraveling_spells.registries.utsItemRegistry;
 import org.jetbrains.annotations.Nullable;
 
 public class MagicLecternTile extends BlockEntity implements MenuProvider {
-    public static final int MAX_STORED_SCROLLS = 64;
-    public static final int MAX_STORED_ELDRITCH_MANUSCRIPTS = 64;
-    private static final int STORAGE_SLOTS_PER_ITEM = 4;
+    private static final int STORAGE_SLOTS_PER_ITEM = 8;
     private static final int SCROLL_STORAGE_START = 0;
     private static final int ELDRITCH_STORAGE_START = SCROLL_STORAGE_START + STORAGE_SLOTS_PER_ITEM;
     private static final int TOTAL_STORAGE_SLOTS = STORAGE_SLOTS_PER_ITEM * 2;
-    private static final int ITEMS_PER_SLOT = MAX_STORED_SCROLLS / STORAGE_SLOTS_PER_ITEM;
 
     private final ItemStackHandler itemHandler = new ItemStackHandler(TOTAL_STORAGE_SLOTS) {
         @Override
@@ -42,13 +39,13 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
 
         @Override
         public int getSlotLimit(int slot) {
-            return ITEMS_PER_SLOT;
+            int maximum = slot < ELDRITCH_STORAGE_START ? getMaxStoredScrolls() : getMaxStoredEldritchManuscripts();
+            return Math.max(1, (maximum + STORAGE_SLOTS_PER_ITEM - 1) / STORAGE_SLOTS_PER_ITEM);
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            if (slot >= SCROLL_STORAGE_START
-                    && slot < SCROLL_STORAGE_START + STORAGE_SLOTS_PER_ITEM) {
+            if (slot >= SCROLL_STORAGE_START && slot < SCROLL_STORAGE_START + STORAGE_SLOTS_PER_ITEM) {
                 return stack.is(utsItemRegistry.SPELL_SCROLL.get());
             }
             return slot >= ELDRITCH_STORAGE_START
@@ -75,55 +72,39 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
         return itemHandler.getStackInSlot(slot);
     }
 
+    public static int getMaxStoredScrolls() {
+        return Configuration.getMagicLecternMaxStoredScrolls();
+    }
+
+    public static int getMaxStoredEldritchManuscripts() {
+        return Configuration.getMagicLecternMaxStoredManuscripts();
+    }
+
     public int getStoredScrollCount() {
-        return getStoredItemCount(
-                utsItemRegistry.SPELL_SCROLL.get(),
-                SCROLL_STORAGE_START,
-                MAX_STORED_SCROLLS);
+        return getStoredItemCount(utsItemRegistry.SPELL_SCROLL.get(), SCROLL_STORAGE_START, getMaxStoredScrolls());
     }
 
     public int getStoredEldritchManuscriptCount() {
-        return getStoredItemCount(
-                ItemRegistry.ELDRITCH_PAGE.get(),
-                ELDRITCH_STORAGE_START,
-                MAX_STORED_ELDRITCH_MANUSCRIPTS);
+        return getStoredItemCount(ItemRegistry.ELDRITCH_PAGE.get(), ELDRITCH_STORAGE_START, getMaxStoredEldritchManuscripts());
     }
 
     public int insertSpellScrolls(ItemStack source) {
-        return insertStoredItems(
-                source,
-                utsItemRegistry.SPELL_SCROLL.get(),
-                SCROLL_STORAGE_START,
-                getStoredScrollCount(),
-                MAX_STORED_SCROLLS);
+        return insertStoredItems(source, utsItemRegistry.SPELL_SCROLL.get(), SCROLL_STORAGE_START, getStoredScrollCount(), getMaxStoredScrolls());
     }
 
     public int insertEldritchManuscripts(ItemStack source) {
         if (!Configuration.isEldritchSchoolLearningEnabled()) {
             return 0;
         }
-        return insertStoredItems(
-                source,
-                ItemRegistry.ELDRITCH_PAGE.get(),
-                ELDRITCH_STORAGE_START,
-                getStoredEldritchManuscriptCount(),
-                MAX_STORED_ELDRITCH_MANUSCRIPTS);
+        return insertStoredItems(source, ItemRegistry.ELDRITCH_PAGE.get(), ELDRITCH_STORAGE_START, getStoredEldritchManuscriptCount(), getMaxStoredEldritchManuscripts());
     }
 
     public ItemStack extractSpellScrolls(int amount) {
-        return extractStoredItems(
-                utsItemRegistry.SPELL_SCROLL.get(),
-                SCROLL_STORAGE_START,
-                amount,
-                getStoredScrollCount());
+        return extractStoredItems(utsItemRegistry.SPELL_SCROLL.get(), SCROLL_STORAGE_START, amount, getStoredScrollCount());
     }
 
     public ItemStack extractEldritchManuscripts(int amount) {
-        return extractStoredItems(
-                ItemRegistry.ELDRITCH_PAGE.get(),
-                ELDRITCH_STORAGE_START,
-                amount,
-                getStoredEldritchManuscriptCount());
+        return extractStoredItems(ItemRegistry.ELDRITCH_PAGE.get(), ELDRITCH_STORAGE_START, amount, getStoredEldritchManuscriptCount());
     }
 
     private int getStoredItemCount(Item item, int firstSlot, int maximum) {
@@ -165,9 +146,7 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
             extractedCount += extracted.getCount();
         }
 
-        return extractedCount == 0
-                ? ItemStack.EMPTY
-                : new ItemStack(item, extractedCount);
+        return extractedCount == 0 ? ItemStack.EMPTY : new ItemStack(item, extractedCount);
     }
 
     public ItemStack getFirstStoredScroll() {
@@ -177,6 +156,7 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
             ItemStack stack = itemHandler.getStackInSlot(slot);
             if (!stack.isEmpty()) return stack;
         }
+
         return ItemStack.EMPTY;
     }
 
@@ -188,14 +168,11 @@ public class MagicLecternTile extends BlockEntity implements MenuProvider {
 
     public boolean consumeEldritchManuscripts(int amount) {
         int required = Math.max(1, amount);
-        return getStoredEldritchManuscriptCount() >= required
-                && extractEldritchManuscripts(required).getCount() == required;
+        return getStoredEldritchManuscriptCount() >= required && extractEldritchManuscripts(required).getCount() == required;
     }
 
     public void removeSpellTablets(boolean eldritch, int amount) {
-        boolean consumed = eldritch
-                ? consumeEldritchManuscripts(amount)
-                : consumeSpellScrolls(amount);
+        boolean consumed = eldritch ? consumeEldritchManuscripts(amount) : consumeSpellScrolls(amount);
         if (consumed) {
             setChanged();
 
