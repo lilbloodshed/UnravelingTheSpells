@@ -76,8 +76,9 @@ final class AnimLibAdapter {
 
     private static AnimEffect convertEffect(AnimationCompat.AnimEffect effect) {
         return switch (effect.type()) {
-            case SHAKE -> AnimEffects.shake(effect.amount(), effect.speed());
-            case TURBULENCE -> AnimEffects.turbulence(effect.amount(), effect.speed());
+            case SHAKE -> AnimEffects.shake(effect.args()[0], effect.args()[1]);
+            case TURBULENCE -> AnimEffects.turbulence(effect.args()[0], effect.args()[1]);
+            case PENDULUM -> AnimEffects.pendulum(effect.args()[0], effect.args()[1], effect.args()[2]);
         };
     }
 }

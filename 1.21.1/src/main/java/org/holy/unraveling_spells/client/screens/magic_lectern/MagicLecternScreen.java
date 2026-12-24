@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -69,6 +70,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     private LearningTab activeLearningTab = LearningTab.SCHOOLS;
     private Enum<ClientConfiguration.GUItype> guiType = ClientConfiguration.GUI_TYPE.get();
     private int total_player_xp = 0;
+    private Component hoveredNameTooltip;
 
     //************* SCHOOL *************
     private int currentIndex = 0;
@@ -84,8 +86,6 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     SchoolEntry schoolDetailed;
     int schoolDetailsScrollRows;
     private boolean draggingSchoolDetailsScrollbar;
-    private Component hoveredSchoolNameTooltip;
-    private Component hoveredBookmarkTooltip;
     private final int DETAILS_WINDOW_WIDTH = 250;
     private final int DETAILS_WINDOW_HEIGHT = 120;
 
@@ -122,6 +122,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
     private AbstractSpell spellTextAreaSource;
     private SpellInfoTab spellTextAreaTabSource;
     private boolean spellTextAreaShiftSource;
+    private boolean isSpellTooltipActive = false;
 
     static final int SPELLS_PER_PAGE = 10;
     static final int SPELL_BUTTON_SIZE = 20;
@@ -286,8 +287,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
-        hoveredSchoolNameTooltip = null;
-        hoveredBookmarkTooltip = null;
+        hoveredNameTooltip = null;
         anims.render(guiGraphics, mouseX, mouseY, ticks);
         super.render(guiGraphics, mouseX, mouseY, ticks);
 
@@ -298,7 +298,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         }
 
         renderSpellLearningFill(guiGraphics);
-        renderSpellLearningCostTooltip(guiGraphics, mouseX, mouseY);
+        //renderSpellLearningCostTooltip(guiGraphics, mouseX, mouseY);
         if (!isSyncing) {
             particles.renderParticles(guiGraphics);
         }
@@ -311,12 +311,15 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
             renderQuestionWindow(guiGraphics, mouseX, mouseY);
         }
 
-        if (hoveredSchoolNameTooltip != null && !schoolDetailsWindowOpen && !questionWindowOpen) {
-            guiGraphics.renderTooltip(font, hoveredSchoolNameTooltip, mouseX, mouseY);
-        }
-
-        if (hoveredBookmarkTooltip != null) {
-            guiGraphics.renderTooltip(font, hoveredBookmarkTooltip, mouseX, mouseY);
+        if (hoveredNameTooltip != null && !schoolDetailsWindowOpen && !questionWindowOpen) {
+            if (isSpellTooltipActive) {
+                ItemStack itemStack = SpellLearningHelper.isEldritchSpell(currentSpell) ?
+                        new ItemStack(ItemRegistry.ELDRITCH_PAGE.get()) : new ItemStack(utsItemRegistry.SPELL_SCROLL.get());
+                ResourceLocation resource = BuiltInRegistries.ITEM.getKey(itemStack.getItem()).withPath(path -> "textures/item/" + path + ".png");
+                renderModTooltip(guiGraphics, mouseX, mouseY, hoveredNameTooltip, resource, 16);
+            } else {
+                renderModTooltip(guiGraphics, mouseX, mouseY, hoveredNameTooltip);
+            }
         }
 
         if (isDevEnabled) {
@@ -507,7 +510,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                     if (displayText.length() < fullName.length()
                             && mouseX >= getX() + 4 && mouseX < getX() + getWidth() - 4
                             && mouseY >= titleY && mouseY < titleY + font.lineHeight) {
-                        hoveredSchoolNameTooltip = entry.displayName();
+                        hoveredNameTooltip = entry.displayName();
                     }
 
                     AnimationCompat.AnimEffect titleEffect = isSchoolContains()
@@ -1057,6 +1060,32 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         int firstMiniButtonY = getSpellPanelY() + 46;
         learnSpellButton = new HoldSpellLearnButton(miniButtonX, firstMiniButtonY) {
             @Override
+            protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
+                super.renderWidget(guiGraphics, mouseX, mouseY, ticks);
+                if (mouseX >= getX() && mouseX < getX() + getWidth()
+                        && mouseY >= getY() && mouseY < getY() + getHeight()) {
+                    int cost = getCurrentSpellLearningCost();
+                    Component costText = Component.translatable("ui.unraveling_spells.tooltip.learning_cost", cost);
+                    Component conflictText = Component.translatable("ui.unraveling_spells.tooltip.learning_conflict").withStyle(ChatFormatting.RED);
+                    Component learnedText = Component.translatable("ui.unraveling_spells.tooltip.learned").withStyle(ChatFormatting.GREEN);
+
+                    if (learnedSpells.contains(currentSpell.getSpellResource())) {
+                        hoveredNameTooltip = learnedText;
+                        isSpellTooltipActive = false;
+                    } else {
+                        if (!SpellConflictManager.hasConflict(currentSpell.getSpellResource(), learnedSpells)) {
+                            hoveredNameTooltip = costText;
+                            isSpellTooltipActive = true;
+                        } else {
+                            hoveredNameTooltip = conflictText;
+                            isSpellTooltipActive = false;
+                        }
+                    }
+
+                } else isSpellTooltipActive = false;
+            }
+
+            @Override
             protected void onConfirmed() {
                 learnCurrentSpell();
             }
@@ -1388,7 +1417,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
         if (fullSchoolName.length() > displayedSchoolName.length()
                 && mouseX >= schoolTitleX - schoolNameHalfWidth && mouseX <= schoolTitleX + schoolNameHalfWidth
                 && mouseY >= schoolTitleY - 2 && mouseY <= schoolTitleY + font.lineHeight) {
-            hoveredSchoolNameTooltip = currentSchool.displayName();
+            hoveredNameTooltip = currentSchool.displayName();
         }
 
         // spell panel
@@ -1542,12 +1571,6 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                     result += 1;
                 }
             }
-            /*
-            for (ResourceLocation conflict : SpellConflictManager.getConflictSpells(spell.getSpellResource())) {
-                if (conflicts.contains(conflict)) continue;
-                conflicts.add(conflict);
-            }
-             */
         }
         //Unraveling_spells.LOGGER.info(conflicts.toString());
         return result;
@@ -1614,69 +1637,48 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 : Configuration.getSpellScrollCost(currentSpell.getSpellResource());
     }
 
-    private void renderSpellLearningCostTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (activeLearningTab != LearningTab.SPELLS
-                || currentSpell == null
-                || learnSpellButton == null
-                || schoolDetailsWindowOpen
-                || questionWindowOpen
-                || mouseX < learnSpellButton.getX()
-                || mouseX >= learnSpellButton.getX() + learnSpellButton.getWidth()
-                || mouseY < learnSpellButton.getY()
-                || mouseY >= learnSpellButton.getY() + learnSpellButton.getHeight()) {
-            return;
-        }
-
-        int cost = getCurrentSpellLearningCost();
-        Component costText = Component.translatable("ui.unraveling_spells.tooltip.learning_cost", cost);
-        Component conflictText = Component.translatable("ui.unraveling_spells.tooltip.learning_conflict").withStyle(ChatFormatting.RED);
-        Component learnedText = Component.translatable("ui.unraveling_spells.tooltip.learned").withStyle(ChatFormatting.GREEN);
-        ItemStack resource = SpellLearningHelper.isEldritchSpell(currentSpell) ? new ItemStack(ItemRegistry.ELDRITCH_PAGE.get()) : new ItemStack(utsItemRegistry.SPELL_SCROLL.get());
-
-        int tooltipWidth = font.width(costText) + 28;
-        int tooltipWidthConflict = font.width(conflictText) + 5;
-        int tooltipWidthLearned = font.width(learnedText) + 5;
-        int tooltipHeight = 18;
-        int tooltipX = Math.max(4, Math.min(mouseX + 4, width - tooltipWidth - 4));
+    private void renderModTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY, Component tooltipName) {
+        final int tooltipWidth = font.width(tooltipName) + 32;
+        final int tooltipHeight = 19;
+        int tooltipX = Math.max(4, Math.min(mouseX + 6, width - tooltipWidth - 4));
         int tooltipY = Math.max(4, Math.min(mouseY - 8, height - tooltipHeight - 4));
 
         guiGraphics.flush();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0f, 0.0f, 500.0f);
 
-        if (learnedSpells.contains(currentSpell.getSpellResource())) {
-            guiGraphics.fill(
-                    tooltipX, tooltipY,
-                    tooltipX + tooltipWidthLearned, tooltipY + tooltipHeight,
-                    0xF0100010);
-            guiGraphics.drawString(
-                    font, learnedText,
-                    tooltipX + 3,
-                    tooltipY + (tooltipHeight - font.lineHeight) / 2,
-                    0xFFFFFFFF,
-                    false);
-        } else {
-            if (!SpellConflictManager.hasConflict(currentSpell.getSpellResource(), learnedSpells)) {
-                guiGraphics.fill(tooltipX, tooltipY,
-                        tooltipX + tooltipWidth, tooltipY + tooltipHeight,
-                        0xF0100010);
-                guiGraphics.renderItem(resource, tooltipX + 3, tooltipY + 1);
-                guiGraphics.drawString(font, costText,
-                        tooltipX + 23,
-                        tooltipY + (tooltipHeight - font.lineHeight) / 2,
-                        0xFFFFFFFF,
-                        false);
-            } else {
-                guiGraphics.fill(tooltipX, tooltipY,
-                        tooltipX + tooltipWidthConflict, tooltipY + tooltipHeight,
-                        0xF0100010);
-                guiGraphics.drawString(font, conflictText,
-                        tooltipX + 3,
-                        tooltipY + (tooltipHeight - font.lineHeight) / 2,
-                        0xFFFFFFFF,
-                        false);
-            }
-        }
+        blitNineSliced(guiGraphics, TEXTURE_BUTTONS,
+                tooltipX, tooltipY, tooltipWidth, tooltipHeight,
+                7, 7, 7, 7,
+                32, 20, 128, 224);
+
+        guiGraphics.drawCenteredString(font, tooltipName, tooltipX + (tooltipWidth/2),
+                tooltipY+((tooltipHeight - font.lineHeight) / 2), 0xFFFFFFFF);
+
+        guiGraphics.flush();
+        guiGraphics.pose().popPose();
+    }
+
+    private void renderModTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY, Component tooltipName,  ResourceLocation icon, int iconSize) {
+        final int tooltipWidth = font.width(tooltipName) + 32 + iconSize;
+        final int tooltipHeight = 23;
+        int tooltipX = Math.max(4, Math.min(mouseX + 6, width - tooltipWidth - 4));
+        int tooltipY = Math.max(4, Math.min(mouseY - 8, height - tooltipHeight - 4));
+
+        guiGraphics.flush();
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0.0f, 0.0f, 500.0f);
+
+        blitNineSliced(guiGraphics, TEXTURE_BUTTONS,
+                tooltipX, tooltipY, tooltipWidth, tooltipHeight,
+                7, 7, 7, 7,
+                32, 20, 128, 224);
+
+        AnimationCompat.blit(guiGraphics, icon, tooltipX + 7, tooltipY - (iconSize / 2) + (tooltipHeight / 2),
+                iconSize, iconSize, AnimationCompat.AnimEffect.pendulum(5f, 1f, 0.2f));
+
+        guiGraphics.drawCenteredString(font, tooltipName, tooltipX + (tooltipWidth/2) + (iconSize/2),
+                tooltipY+((tooltipHeight - font.lineHeight) / 2), 0xFFFFFFFF);
 
         guiGraphics.flush();
         guiGraphics.pose().popPose();
@@ -2057,7 +2059,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 super.renderWidget(guiGraphics, mouseX, mouseY, ticks);
                 if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
                         && mouseY >= getY() && mouseY < getY() + 16) {
-                    hoveredSchoolNameTooltip = getTitle();
+                    hoveredNameTooltip = getTitle();
                 }
             }
 
@@ -2077,7 +2079,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 super.renderWidget(guiGraphics, mouseX, mouseY, ticks);
                 if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
                         && mouseY >= getY() && mouseY < getY() + 16) {
-                    hoveredSchoolNameTooltip = getTitle();
+                    hoveredNameTooltip = getTitle();
                 }
             }
 
@@ -2102,7 +2104,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 super.renderWidget(guiGraphics, mouseX, mouseY, ticks);
                 if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
                         && mouseY >= getY() && mouseY < getY() + 16) {
-                    hoveredSchoolNameTooltip = getTitle();
+                    hoveredNameTooltip = getTitle();
                 }
             }
 
@@ -2128,7 +2130,7 @@ public class MagicLecternScreen extends AbstractContainerScreen<MagicLecternMenu
                 super.renderWidget(guiGraphics, mouseX, mouseY, ticks);
                 if (isActive() && mouseX >= getX() + 1 && mouseX < getX() + getWidth() - 1
                         && mouseY >= getY() && mouseY < getY() + 16) {
-                    hoveredSchoolNameTooltip = getTitle();
+                    hoveredNameTooltip = getTitle();
                 }
             }
 

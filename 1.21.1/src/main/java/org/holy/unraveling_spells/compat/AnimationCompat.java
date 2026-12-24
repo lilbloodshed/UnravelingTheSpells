@@ -108,7 +108,7 @@ public final class AnimationCompat {
         void run() throws ReflectiveOperationException;
     }
 
-    public record AnimEffect(Type type, float amount, float speed) {
+    public record AnimEffect(Type type, float... args) {
         public static AnimEffect shake(float amount, float speed) {
             return new AnimEffect(Type.SHAKE, amount, speed);
         }
@@ -117,9 +117,14 @@ public final class AnimationCompat {
             return new AnimEffect(Type.TURBULENCE, amount, speed);
         }
 
+        public static AnimEffect pendulum(float angleDegrees, float radius, float speed) {
+            return new AnimEffect(Type.PENDULUM, angleDegrees, radius, speed);
+        }
+
         public enum Type {
             SHAKE,
-            TURBULENCE
+            TURBULENCE,
+            PENDULUM
         }
     }
 
