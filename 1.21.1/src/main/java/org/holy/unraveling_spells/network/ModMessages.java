@@ -5,15 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-import org.holy.unraveling_spells.network.packet.CommonConfigS2CPacket;
-import org.holy.unraveling_spells.network.packet.LearnSpellPacket;
-import org.holy.unraveling_spells.network.packet.RequestSyncPacket;
-import org.holy.unraveling_spells.network.packet.SchoolC2SPacket;
-import org.holy.unraveling_spells.network.packet.SchoolS2CPacket;
-import org.holy.unraveling_spells.network.packet.SchoolGroupsS2CPacket;
-import org.holy.unraveling_spells.network.packet.SetTotalPlayerXPPacket;
-import org.holy.unraveling_spells.network.packet.SpellC2SPacket;
-import org.holy.unraveling_spells.network.packet.SpellS2CPacket;
+import org.holy.unraveling_spells.network.packet.*;
 
 public final class ModMessages {
     private static final String NETWORK_VERSION = "1";

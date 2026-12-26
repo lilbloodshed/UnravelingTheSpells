@@ -9,6 +9,7 @@ import org.holy.unraveling_spells.client.screens.magic_lectern.MagicLecternScree
 public class BookmarkButton extends Button {
     private BookmarkType type;
     private boolean isPressed = false;
+    private float r, g, b;
 
     public BookmarkButton(int x, int y, BookmarkType type) {
         super(new Builder(Component.literal(""), button -> {})
@@ -24,119 +25,105 @@ public class BookmarkButton extends Button {
 
     @Override
     protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float ticks) {
-        if (type == BookmarkType.SCROLLS) {
-            if (!isMouseOver(mouseX, mouseY)) {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        112, 80,
-                        18, 19);
-            } else {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        130, 80,
-                        18, 28);
+        if (getColor() != -1) {
+            r = ((getColor() >> 16) & 0xFF) / 255.0F;
+            g = ((getColor() >> 8) & 0xFF) / 255.0F;
+            b = (getColor() & 0xFF) / 255.0F;
+        }
+
+        switch (type) {
+            case DEFAULT -> {
+                if (!isActive()) {
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            144, 160,
+                            16, 16); // frame
+                    guiGraphics.setColor(r, g, b, 1.0F);
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            160, 160,
+                            16, 16);
+                    guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    return;
+                }
+                if (!isPressed()) {
+                    if (!isMouseOver(mouseX, mouseY)) {
+                        guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                                getX(), getY(),
+                                144, 112,
+                                16, 16); // frame
+                        guiGraphics.setColor(r, g, b, 1.0F);
+                        guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                                getX(), getY(),
+                                160, 112,
+                                16, 16);
+                        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    } else {
+                        guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                                getX(), getY(),
+                                144, 128,
+                                16, 16); // frame
+                        guiGraphics.setColor(r, g, b, 1.0F);
+                        guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                                getX(), getY(),
+                                160, 128,
+                                16, 16);
+                        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    }
+                } else {
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            144, 144,
+                            16, 16); // frame
+                    guiGraphics.setColor(r, g, b, 1.0F);
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            160, 144,
+                            16, 16);
+                    guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+                }
             }
-        } else if (type == BookmarkType.QUESTION) {
-            if (!isMouseOver(mouseX, mouseY)) {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        112, 112,
-                        16, 16);
-            } else {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        128, 112,
-                        16, 22);
-            }
-        } else if (type == BookmarkType.BLUE) {
-            if (!isActive()) {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        144, 160,
-                        16, 16);
-                return;
-            }
-            if (!isPressed()) {
+
+            case SCROLLS -> {
                 if (!isMouseOver(mouseX, mouseY)) {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                             getX(), getY(),
-                            144, 112,
+                            112, 80,
+                            18, 19);
+                } else {
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            130, 80,
+                            18, 28);
+                }
+            }
+
+            case QUESTION -> {
+                if (!isMouseOver(mouseX, mouseY)) {
+                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
+                            getX(), getY(),
+                            112, 112,
                             16, 16);
                 } else {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                             getX(), getY(),
-                            144, 128,
-                            16, 16);
+                            128, 112,
+                            16, 22);
                 }
-            } else {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        144, 144,
-                        16, 16);
             }
-        } else if (type == BookmarkType.YELLOW) {
-            if (!isActive()) {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        160, 160,
-                        16, 16);
-                return;
-            }
-            if (!isPressed()) {
-                if (!isMouseOver(mouseX, mouseY)) {
+
+            case TAKEBOOK -> {
+                if (isMouseOver(mouseX, mouseY)) {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                             getX(), getY(),
-                            160, 112,
+                            192, 128,
                             16, 16);
                 } else {
                     guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
                             getX(), getY(),
-                            160, 128,
+                            192, 112,
                             16, 16);
                 }
-            } else {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        160, 144,
-                        16, 16);
-            }
-        } else if (type == BookmarkType.RED) {
-            if (!isActive()) {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        176, 160,
-                        16, 16);
-                return;
-            }
-            if (!isPressed()) {
-                if (!isMouseOver(mouseX, mouseY)) {
-                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                            getX(), getY(),
-                            176, 112,
-                            16, 16);
-                } else {
-                    guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                            getX(), getY(),
-                            176, 128,
-                            16, 16);
-                }
-            } else {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        176, 144,
-                        16, 16);
-            }
-        } else if (type == BookmarkType.GRAY) {
-            if (isMouseOver(mouseX, mouseY)) {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        192, 128,
-                        16, 16);
-            } else {
-                guiGraphics.blit(MagicLecternScreen.TEXTURE_BUTTONS,
-                        getX(), getY(),
-                        192, 112,
-                        16, 16);
             }
         }
     }
@@ -168,22 +155,18 @@ public class BookmarkButton extends Button {
                 && mouseY >= getY() && mouseY < getY() + getHeight();
     }
 
+    public int getColor() {
+        return -1;
+    }
+
     public Component getTitle() {
-        return switch (type) {
-            case RED -> Component.translatable("ui.unraveling_spells.tooltip.player_tab");
-            case BLUE -> Component.translatable("ui.unraveling_spells.tooltip.school_tab");
-            case YELLOW -> Component.translatable("ui.unraveling_spells.tooltip.spell_tab");
-            case GRAY -> Component.translatable("ui.unraveling_spells.tooltip.return_book");
-            default -> Component.empty();
-        };
+        return Component.empty();
     }
 
     public enum BookmarkType {
         SCROLLS,
         QUESTION,
-        BLUE,
-        YELLOW,
-        RED,
-        GRAY
+        TAKEBOOK,
+        DEFAULT
     }
 }
